@@ -1,0 +1,12 @@
+# /etc/wireguard/wg0.conf on VM mail (setup.sh fills PrivateKey). Tunnel to the mail VPS mail.example.com.
+# Home is behind CGNAT: this side dials out and keeps the tunnel open; the VPS never dials in.
+[Interface]
+Address = 10.200.0.2/30
+PrivateKey = __PRIVATE_KEY__
+
+[Peer]
+# mail VPS (infrastructure/mail/vps/), public key of /etc/wireguard/vps.key there
+PublicKey = <public key of the VPS>
+Endpoint = 198.51.100.25:51820
+AllowedIPs = 10.200.0.1/32
+PersistentKeepalive = 25

@@ -1,0 +1,3 @@
+# real mailboxes at Stalwart; everything else for example.com is rejected by the backup MX
+user@example.com          OK
+postmaster@example.com   OK

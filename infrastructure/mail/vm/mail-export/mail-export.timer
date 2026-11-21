@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly portable mail export, before homelab-backup (03:15 on pve)
+
+[Timer]
+OnCalendar=*-*-* 02:30
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

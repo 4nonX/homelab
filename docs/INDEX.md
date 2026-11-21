@@ -16,6 +16,7 @@
 | [Pangolin edge](../infrastructure/networking/pangolin/README.md) | Components, traffic flow, hardening, backup, lessons; sanitized config files in `vps/` |
 | [Traefik](../infrastructure/networking/traefik/README.md) | The two proxy layers (VPS edge and internal) and why there are two |
 | [CrowdSec](../infrastructure/security/crowdsec/README.md) | Engine, fail-open bouncer, CGNAT home allowlist, rollout |
+| [Mail](../infrastructure/mail/README.md) | Stalwart at home, a VPS as the public face, encrypted mail dataset, webmail, DNS, lessons |
 
 ## Service notes
 

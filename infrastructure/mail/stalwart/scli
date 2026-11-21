@@ -1,0 +1,8 @@
+#!/bin/sh
+# scli: stalwart-cli against the local Stalwart as service account gitops (admin role, only from 127.0.0.1).
+# Credentials from the stack's .env (rendered from OpenBao), never on the command line.
+# Installed as /usr/local/sbin/scli (700) on VM mail. Examples: scli query Domain; scli apply --dry-run --file /dev/stdin < plan.ndjson
+set -a; . /srv/local/komodo/repos/gitops-repo/stacks/stalwart/.env; set +a
+exec docker run --rm -i --network host \
+  -e STALWART_URL="${STALWART_URL:-http://127.0.0.1:8080}" -e STALWART_USER=gitops -e STALWART_PASSWORD="$STALWART_GITOPS_PASSWORD" \
+  stalwartlabs/cli:2.0.0@sha256:8588aa3ea88ed740f83292ab37760869541df3da39cd1c8e6494fb43ece888c9 "$@"

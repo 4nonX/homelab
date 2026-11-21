@@ -1,0 +1,33 @@
+# stalwart - mail server for example.com (example.net follows). Runs on Komodo server "mail" (VM 105), NOT on VM docker:
+# its data lives on the encrypted disk of VM mail (/srv/mail, zvol on mainpool/mail). Overview: infrastructure/mail/README.md.
+#
+# Settings live in Stalwart's data store, not in files. config.json (committed, no secrets) only names the data store;
+# everything else is the declarative plan in plan/plan.ndjson, applied after each deploy by
+# infrastructure/mail/vm/stalwart-postdeploy (stalwart-cli apply, idempotent upserts).
+#
+# network_mode host, listeners as set in the plan:
+#   10.200.0.2:25 465 587 993 4190 443         from the mail VPS through WireGuard, PROXY protocol v2
+#                                              (443 = JMAP/HTTPS for Bulwark; /admin answers 404 there)
+#   192.0.2.21:465 587 993 4190 443         LAN clients directly (443: WebUI incl. /admin, JMAP)
+#   127.0.0.1:8080                             management API for stalwart-cli (plan apply, scli)
+# Outbound mail goes to the relay on the VPS (10.200.0.1:25); DKIM is signed here.
+name: stalwart
+services:
+  stalwart:
+    image: stalwartlabs/stalwart:v1.1.1@sha256:5ebdf474b237161742fe4309396af4ae8797c938e8e6eb7e2d4837332c4f9851
+    container_name: stalwart
+    restart: unless-stopped
+    network_mode: host
+    init: true
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    environment:
+      # STALWART_RECOVERY_MODE / STALWART_RECOVERY_ADMIN are deliberately absent: the recovery admin is accepted for
+      # password logins whenever it is set, also in normal mode. For an emergency, see infrastructure/mail/README.md (Recovery).
+      # read by the DnsServer "cloudflare" (secret = EnvironmentVariable), never stored in Stalwart
+      CLOUDFLARE_DNS_TOKEN: "${CLOUDFLARE_DNS_TOKEN}"
+    volumes:
+      - ./config.json:/etc/stalwart/config.json:ro
+      - /srv/mail/stalwart/data:/var/lib/stalwart

@@ -1,0 +1,47 @@
+# /etc/postfix/main.cf on the mail VPS: OUTBOUND relay only. Accepts mail from Stalwart (10.200.0.2, through
+# WireGuard) and delivers it to the internet from 198.51.100.25 / 2001:db8::25, both with rDNS
+# mail.example.com. Inbound mail never touches Postfix (HAProxy passes port 25 to Stalwart).
+compatibility_level = 3.6
+myhostname = mail.example.com
+myorigin = $myhostname
+mydestination =
+local_recipient_maps =
+# example.com only as backup MX (relayed home to Stalwart, never delivered here): backup-mx/
+relay_domains = example.com
+relay_recipient_maps = hash:/etc/postfix/backup-mx/recipients
+recipient_delimiter = +
+transport_maps = hash:/etc/postfix/backup-mx/transport
+inet_interfaces = 10.200.0.1, 127.0.0.1
+inet_protocols = all
+mynetworks = 127.0.0.0/8 10.200.0.2/32
+smtpd_relay_restrictions = permit_mynetworks, reject
+smtpd_recipient_restrictions = permit_mynetworks, reject
+smtpd_banner = $myhostname ESMTP
+message_size_limit = 52428800
+biff = no
+append_dot_mydomain = no
+
+# outbound TLS: DANE where the receiver publishes TLSA (needs the validating resolver unbound on 127.0.0.1),
+# otherwise opportunistic TLS
+smtp_dns_support_level = dnssec
+smtp_tls_security_level = dane
+smtp_tls_loglevel = 1
+smtp_tls_session_cache_database = btree:${data_directory}/smtp_scache
+
+# queue: retry for 5 days, then bounce to the sender (Stalwart)
+maximal_queue_lifetime = 5d
+bounce_queue_lifetime = 5d
+
+# fallback when direct delivery fails temporarily (receiver unreachable or refusing this IP, 4xx such as greylisting):
+# a transactional mail service (EU), 2026-11-20. Postfix appends the fallback relay to every destination's MX
+# list, so normal mail still goes out directly from this VPS; only what fails there goes through the relay service.
+# Credentials: /etc/postfix/sasl_passwd (600, not in git): "[smtp.relay.example]:587 <project id>:<secret key>",
+# then postmap. The key is scoped to sending mail only.
+smtp_fallback_relay = [smtp.relay.example]:587
+smtp_sasl_auth_enable = yes
+smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd
+smtp_sasl_security_options = noanonymous
+smtp_sasl_tls_security_options = noanonymous
+# the relay is always reached with a verified certificate (no TLSA there, so DANE would fall back to opportunistic)
+smtp_tls_policy_maps = inline:{ [smtp.relay.example]:587=secure }
+smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt

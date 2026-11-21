@@ -1,0 +1,18 @@
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  },
+  "default-address-pools": [
+    {
+      "base": "10.11.0.0/16",
+      "size": 24
+    }
+  ],
+  "features": {
+    "containerd-snapshotter": false
+  },
+  "storage-driver": "overlay2",
+  "shutdown-timeout": 60
+}

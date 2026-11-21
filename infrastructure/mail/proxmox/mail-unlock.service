@@ -1,0 +1,14 @@
+[Unit]
+Description=Load the key of mainpool/mail from OpenBao and start VM mail
+After=pve-guests.service network-online.target zfs.target
+Wants=network-online.target
+OnFailure=mail-unlock-failed.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/mail-unlock
+TimeoutStartSec=20min
+
+[Install]
+WantedBy=multi-user.target

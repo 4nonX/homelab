@@ -148,6 +148,55 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 
 ---
 
+## Mail - `infrastructure/mail/`
+
+| File | Description |
+|---|---|
+| [infrastructure/mail/README.md](infrastructure/mail/README.md) | Self-hosted mail: design, encryption at rest, Stalwart as code, VPS, backup MX, webmail, DNS, backup and portable export, lessons |
+| [infrastructure/mail/stalwart/compose.yaml](infrastructure/mail/stalwart/compose.yaml) | Stalwart, pinned, host network, data on the encrypted disk |
+| [infrastructure/mail/stalwart/config.json](infrastructure/mail/stalwart/config.json) | Only the data store; everything else is in the plan |
+| [infrastructure/mail/stalwart/plan.ndjson](infrastructure/mail/stalwart/plan.ndjson) | Declarative Stalwart settings, applied after every deploy |
+| [infrastructure/mail/stalwart/.env.example](infrastructure/mail/stalwart/.env.example) | Keys only (OpenBao kv/stacks/stalwart) |
+| [infrastructure/mail/stalwart/stalwart-postdeploy](infrastructure/mail/stalwart/stalwart-postdeploy) | Komodo post-deploy: apply the plan as a localhost-only service account, restart, wait |
+| [infrastructure/mail/stalwart/scli](infrastructure/mail/stalwart/scli) | stalwart-cli wrapper for that account |
+| [infrastructure/mail/bulwark/compose.yaml](infrastructure/mail/bulwark/compose.yaml) | Bulwark webmail (JMAP), no secrets |
+| [infrastructure/mail/vps/haproxy.cfg](infrastructure/mail/vps/haproxy.cfg) | TCP pass-through per port, PROXY v2 to the tunnel address |
+| [infrastructure/mail/vps/hostfw.nft](infrastructure/mail/vps/hostfw.nft) | VPS firewall in its own nftables table |
+| [infrastructure/mail/vps/postfix-main.cf](infrastructure/mail/vps/postfix-main.cf) | Outbound-only Postfix: DANE, 5-day queue, fallback relay |
+| [infrastructure/mail/vps/wg0.conf.template](infrastructure/mail/vps/wg0.conf.template) | WireGuard server side (home dials in) |
+| [infrastructure/mail/vps/setup.sh](infrastructure/mail/vps/setup.sh) | Sets up the VPS (firewall, WireGuard, unbound, Postfix, HAProxy) |
+| [infrastructure/mail/vps/postfix-10-wg.conf](infrastructure/mail/vps/postfix-10-wg.conf) | Postfix starts after the tunnel |
+| [infrastructure/mail/vps/haproxy-10-wg.conf](infrastructure/mail/vps/haproxy-10-wg.conf) | HAProxy starts after the tunnel |
+| [infrastructure/mail/vps/backup-mx/install.sh](infrastructure/mail/vps/backup-mx/install.sh) | Backup MX: firewall, certificate, Postfix maps and listener, HAProxy |
+| [infrastructure/mail/vps/backup-mx/master.cf.snippet](infrastructure/mail/vps/backup-mx/master.cf.snippet) | Backup-MX listener on 127.0.0.1:2525, hand-off transport home, copy pipe |
+| [infrastructure/mail/vps/backup-mx/recipients](infrastructure/mail/vps/backup-mx/recipients) | The only addresses the backup MX accepts |
+| [infrastructure/mail/vps/backup-mx/transport](infrastructure/mail/vps/backup-mx/transport) | Queued mail goes home through HAProxy; copies to the pipe |
+| [infrastructure/mail/vps/backup-mx/bcc](infrastructure/mail/vps/backup-mx/bcc) | Which recipients get a copy to the second mailbox |
+| [infrastructure/mail/vps/backup-mx/backup-mx-copy](infrastructure/mail/vps/backup-mx/backup-mx-copy) | Wraps the original as an attachment: "[via backup] <subject>" |
+| [infrastructure/mail/vm/setup.sh](infrastructure/mail/vm/setup.sh) | Inside VM mail: data disk, WireGuard, Docker, hooks, Periphery |
+| [infrastructure/mail/vm/wg0.conf.template](infrastructure/mail/vm/wg0.conf.template) | WireGuard client side, keepalive through CGNAT |
+| [infrastructure/mail/vm/docker-10-mailmount.conf](infrastructure/mail/vm/docker-10-mailmount.conf) | Docker refuses to start without /srv/mail mounted |
+| [infrastructure/mail/vm/fstab.snippet](infrastructure/mail/vm/fstab.snippet) | Mount of the encrypted data disk |
+| [infrastructure/mail/vm/daemon.json](infrastructure/mail/vm/daemon.json) | Docker daemon settings |
+| [infrastructure/mail/vm/periphery.config.toml](infrastructure/mail/vm/periphery.config.toml) | Komodo Periphery (outbound mode) |
+| [infrastructure/mail/vm/periphery.service](infrastructure/mail/vm/periphery.service) | Periphery unit |
+| [infrastructure/mail/vm/mail-export/install.sh](infrastructure/mail/vm/mail-export/install.sh) | Nightly portable Maildir export: isync, folders, timer |
+| [infrastructure/mail/vm/mail-export/mbsyncrc](infrastructure/mail/vm/mail-export/mbsyncrc) | Pull-only IMAP → Maildir, never deletes |
+| [infrastructure/mail/vm/mail-export/mail-export-pass](infrastructure/mail/vm/mail-export/mail-export-pass) | Reads the export app password from the rendered stack .env |
+| [infrastructure/mail/vm/mail-export/mail-export.service](infrastructure/mail/vm/mail-export/mail-export.service) | One run of mbsync |
+| [infrastructure/mail/vm/mail-export/mail-export.timer](infrastructure/mail/vm/mail-export/mail-export.timer) | 02:30, before the off-site backup |
+| [infrastructure/mail/proxmox/create-mail-storage.sh](infrastructure/mail/proxmox/create-mail-storage.sh) | Creates the encrypted dataset, stores the key in OpenBao, AppRoles |
+| [infrastructure/mail/proxmox/create-mail-vm.sh](infrastructure/mail/proxmox/create-mail-vm.sh) | Creates VM 105 (cloud-init, data disk on the encrypted storage) |
+| [infrastructure/mail/proxmox/provision-mail-vm.sh](infrastructure/mail/proxmox/provision-mail-vm.sh) | Pushes the VM files in through the guest agent and runs setup.sh |
+| [infrastructure/mail/proxmox/mail-unlock](infrastructure/mail/proxmox/mail-unlock) | Boot: key from OpenBao into zfs load-key, then start the VM |
+| [infrastructure/mail/proxmox/mail-unlock.service](infrastructure/mail/proxmox/mail-unlock.service) | Runs mail-unlock after the other guests |
+| [infrastructure/mail/proxmox/mail-unlock-failed.service](infrastructure/mail/proxmox/mail-unlock-failed.service) | Mail on failure |
+| [infrastructure/mail/proxmox/mail-user.yaml](infrastructure/mail/proxmox/mail-user.yaml) | cloud-init for VM mail |
+| [platform/openbao/policies/mail-unlock.hcl](platform/openbao/policies/mail-unlock.hcl) | AppRole of the host: read the mail dataset key only |
+| [platform/openbao/policies/mail-host.hcl](platform/openbao/policies/mail-host.hcl) | AppRole of VM mail: read the Stalwart stack secrets only |
+
+---
+
 ## Repository tooling
 
 | File | Description |

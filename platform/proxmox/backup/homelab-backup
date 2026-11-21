@@ -19,11 +19,13 @@ set -a; . "$ENV"; set +a
 POOL=${POOL:-mainpool}
 DATASETS=${DATASETS:-"documents immich-library nextcloud-data websites backups/openbao"}
 ZVOL=${ZVOL:-mainpool/vm/vm-100-disk-0}          # Docker VM data disk: /srv/appdata + Docker volumes
+MAIL_ZVOL=${MAIL_ZVOL:-mainpool/mail/vm-105-disk-0}  # VM mail data disk (encrypted dataset): /srv/mail; "" = skip
 KEEP=${KEEP:-"--keep-daily 7 --keep-weekly 4 --keep-monthly 6"}
 PRUNE_WEEKDAY=${PRUNE_WEEKDAY:-7}                 # 1 = Monday ... 7 = Sunday
 READ_SUBSET=${READ_SUBSET:-5%}
 SNAP=restic                                       # our own snapshot name, recreated every run
 CLONE=${ZVOL%/*}/restic-appdata
+MAIL_CLONE=${MAIL_ZVOL%/*}/restic-maildata          # clone stays inside the encrypted dataset
 MNT=/mnt/homelab-backup
 LOCK=/run/homelab-backup.lock
 log() { printf '[%s] %s
@@ -42,6 +44,9 @@ DRY=0; [ "${1:-}" = --dry-run ] && DRY=1
 cleanup() (   # subshell: its "set +e" must not leak into the rest of the script
   set +e
   mountpoint -q "$MNT/appdata" && umount "$MNT/appdata"
+  mountpoint -q "$MNT/maildata" && umount "$MNT/maildata"
+  [ -n "$MAIL_ZVOL" ] && zfs list -H "$MAIL_CLONE" >/dev/null 2>&1 && zfs destroy -r "$MAIL_CLONE"
+  [ -n "$MAIL_ZVOL" ] && zfs list -H "$MAIL_ZVOL@$SNAP" >/dev/null 2>&1 && zfs destroy "$MAIL_ZVOL@$SNAP"
   zfs list -H "$CLONE" >/dev/null 2>&1 && zfs destroy -r "$CLONE"   # -r: sanoid may have snapshotted the clone
   zfs list -H "$ZVOL@$SNAP" >/dev/null 2>&1 && zfs destroy "$ZVOL@$SNAP"
   for d in $DATASETS; do zfs list -H "$POOL/$d@$SNAP" >/dev/null 2>&1 && zfs destroy "$POOL/$d@$SNAP"; done
@@ -50,9 +55,13 @@ cleanup() (   # subshell: its "set +e" must not leak into the rest of the script
 trap cleanup EXIT
 cleanup        # leftovers of an aborted run
 
+if [ -n "$MAIL_ZVOL" ] && [ "$(zfs get -H -o value keystatus "${MAIL_ZVOL%/*}")" != available ]; then
+  echo "${MAIL_ZVOL%/*} is locked (key not loaded): mail cannot be backed up; run mail-unlock" >&2; exit 1
+fi
+
 log "creating snapshots"
-# 1. one consistent point in time: snapshot every dataset and the zvol together
-zfs snapshot $(for d in $DATASETS; do printf '%s ' "$POOL/$d@$SNAP"; done) "$ZVOL@$SNAP"
+# 1. one consistent point in time: snapshot every dataset and the zvols together
+zfs snapshot $(for d in $DATASETS; do printf '%s ' "$POOL/$d@$SNAP"; done) "$ZVOL@$SNAP" ${MAIL_ZVOL:+"$MAIL_ZVOL@$SNAP"}
 
 # 2. the zvol holds an ext4 file system: clone the snapshot, mount it read-only without replaying the journal
 zfs clone -o readonly=on "$ZVOL@$SNAP" "$CLONE"
@@ -62,6 +71,15 @@ for _ in $(seq 1 30); do [ -b "$dev" ] && break; sleep 1; done
 mkdir -p "$MNT/appdata"
 mount -o ro,noload "$dev" "$MNT/appdata"
 log "app data mounted read-only from the snapshot clone"
+if [ -n "$MAIL_ZVOL" ]; then
+  zfs clone -o readonly=on "$MAIL_ZVOL@$SNAP" "$MAIL_CLONE"
+  mdev=/dev/zvol/$MAIL_CLONE
+  for _ in $(seq 1 30); do [ -b "$mdev" ] && break; sleep 1; done
+  [ -b "$mdev" ] || { echo "zvol device $mdev did not appear" >&2; exit 1; }
+  mkdir -p "$MNT/maildata"
+  mount -o ro,noload "$mdev" "$MNT/maildata"
+  log "mail data mounted read-only from the snapshot clone"
+fi
 
 # 3. paths: dataset snapshots through .zfs/snapshot, app data from the clone
 PATHS=()
@@ -70,6 +88,7 @@ for d in $DATASETS; do
   PATHS+=("$mp/.zfs/snapshot/$SNAP")
 done
 PATHS+=("$MNT/appdata/AppData" "$MNT/appdata/docker/volumes")
+[ -n "$MAIL_ZVOL" ] && PATHS+=("$MNT/maildata")   # stalwart/ (mail store), bulwark/ (webmail), export/ (Maildir copy)
 for p in "${PATHS[@]}"; do
   [ -d "$p" ] || { echo "path to back up is missing: $p" >&2; exit 1; }
 done
@@ -94,8 +113,8 @@ log "uploading changes"
 restic backup --host homelab --tag nightly --no-scan "${EXCLUDES[@]}" "${PATHS[@]}"
 log "upload done, applying retention"
 if [ "$(date +%u)" = "$PRUNE_WEEKDAY" ]; then
-  restic forget --host homelab --tag nightly $KEEP --prune
+  restic forget --host homelab --tag nightly --group-by host,tags $KEEP --prune
 else
-  restic forget --host homelab --tag nightly $KEEP
+  restic forget --host homelab --tag nightly --group-by host,tags $KEEP
 fi
 log "backup finished"

@@ -1,0 +1,33 @@
+# /etc/mail-export/mbsyncrc on VM mail: nightly portable copy of user@example.com as Maildir (one .eml per message).
+# PULL ONLY: never writes, flags or deletes anything on the server; never deletes anything locally either, so mail
+# deleted in the mailbox stays in the export (archive). Written to the encrypted disk, picked up by homelab-backup.
+IMAPAccount dan
+Host mail.example.com
+# LAN: AdGuard resolves mail.example.com to 192.0.2.21 (imaps-lan); certificate checked against the system CAs
+Port 993
+TLSType IMAPS
+CertificateFile /etc/ssl/certs/ca-certificates.crt
+User user@example.com
+# app password "mail-export" of dan (read-only if possible), stored in OpenBao kv/stacks/stalwart MAIL_EXPORT_PASSWORD
+PassCmd "/usr/local/sbin/mail-export-pass"
+AuthMechs LOGIN PLAIN
+Timeout 120
+
+IMAPStore dan-remote
+Account dan
+
+MaildirStore dan-local
+Path /srv/mail/export/dan/
+Inbox /srv/mail/export/dan/INBOX
+SubFolders Verbatim
+
+Channel dan
+Far :dan-remote:
+Near :dan-local:
+Patterns *
+Sync Pull
+Create Near
+Remove None
+Expunge None
+CopyArrivalDate yes
+SyncState *

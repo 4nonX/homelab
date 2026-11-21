@@ -1,0 +1,20 @@
+# /etc/nftables.d/hostfw.nft on the mail VPS mail.example.com (loaded by /etc/nftables.conf: include "/etc/nftables.d/*.nft").
+# Own table on purpose: Debian's default nftables.conf starts with "flush ruleset", which would also wipe Docker's rules
+# (the provider's management agent runs in Docker/Swarm on this VPS).
+table inet hostfw
+delete table inet hostfw
+table inet hostfw {
+  chain input {
+    type filter hook input priority filter - 10; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iif lo accept
+    meta l4proto { icmp, ipv6-icmp } accept
+    iifname { "docker0", "docker_gwbridge", "br-*" } accept       # provider management agent containers
+    tcp dport 22 accept                                           # SSH (fail2ban)
+    tcp dport 80 accept                                           # ACME HTTP-01 (certbot, certificate of the backup MX)
+    tcp dport { 25, 443, 465, 587, 993, 4190 } accept             # mail + HTTPS (JMAP), passed to Stalwart at home by HAProxy
+    udp dport 51820 accept                                        # WireGuard from VM mail (dials out from home)
+    iifname "wg0" ip saddr 10.200.0.2 tcp dport 25 accept         # Stalwart -> outbound relay (Postfix)
+  }
+}

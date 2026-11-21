@@ -1,0 +1,26 @@
+#!/bin/bash
+# mail-unlock: at boot, load the key of mainpool/mail from OpenBao, then start VM mail (onboot is off on purpose:
+# without the key its data disk does not exist, and nothing may write mail anywhere else).
+# Installed as /usr/local/sbin/mail-unlock, run by mail-unlock.service. Auth: AppRole mail-unlock
+# (/etc/mail-unlock/role_id, secret_id; only valid from 192.0.2.16), reads kv/infra/mail-zfs.
+# The key only passes through a pipe into zfs, it is never written to disk.
+set -euo pipefail
+DS=${DS:-mainpool/mail}; VMID=${VMID:-105}
+BAO_ADDR=${BAO_ADDR:-https://192.0.2.17:8200}; D=/etc/mail-unlock
+export CURL_CA_BUNDLE=$D/bao-ca.crt
+log() { echo "mail-unlock: $*"; }
+
+if [ "$(zfs get -H -o value keystatus "$DS")" != available ]; then
+  # LXC bao starts with the other guests; wait up to 15 minutes until it is unsealed (health 200 = active, unsealed)
+  for i in $(seq 1 90); do curl -fsS -o /dev/null "$BAO_ADDR/v1/sys/health" && break; sleep 10; done
+  TOKEN=$(jq -n --rawfile r "$D/role_id" --rawfile s "$D/secret_id" '{role_id: $r, secret_id: $s}' |
+          curl -fsS -X POST "$BAO_ADDR/v1/auth/approle/login" -d @- | jq -r .auth.client_token)
+  trap 'curl -fsS -o /dev/null -X POST -H "X-Vault-Token: $TOKEN" "$BAO_ADDR/v1/auth/token/revoke-self" || true' EXIT
+  curl -fsS -H "X-Vault-Token: $TOKEN" "$BAO_ADDR/v1/kv/data/infra/mail-zfs" | jq -r .data.data.key | base64 -d | zfs load-key "$DS"
+  udevadm settle
+  log "key loaded for $DS"
+else
+  log "key of $DS already loaded"
+fi
+
+if qm status "$VMID" | grep -q running; then log "VM $VMID already running"; else qm start "$VMID"; log "VM $VMID started"; fi

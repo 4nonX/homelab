@@ -1,0 +1,8 @@
+[Unit]
+Description=Mail root when mainpool/mail could not be unlocked
+
+[Service]
+Type=oneshot
+# root is aliased to the admin mailbox. Incoming mail waits in the queue on the
+# mail VPS (5 days) until this is fixed: run "systemctl restart mail-unlock" or unlock by hand (infrastructure/mail/README.md).
+ExecStart=/bin/sh -c 'journalctl -u mail-unlock.service -n 40 --no-pager | mail -s "[pve] mail dataset NOT unlocked, VM mail down" root'

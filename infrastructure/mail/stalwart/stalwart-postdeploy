@@ -1,0 +1,21 @@
+#!/bin/bash
+# stalwart-postdeploy: Komodo post_deploy hook of stack stalwart (run directory stacks/stalwart in Komodo's clone):
+#   1. the usual health wait (komodo-postdeploy)
+#   2. apply plan/plan.ndjson with stalwart-cli (idempotent upserts), restart Stalwart so listeners and certificates
+#      follow the plan, wait for health again.
+# Skipped while STALWART_RECOVERY_MODE=1 (bootstrap: apply by hand, infrastructure/mail/README.md). The CLI logs in as the
+# service account gitops (admin role, password STALWART_GITOPS_PASSWORD from OpenBao, accepted only from 127.0.0.1/::1).
+# post_deploy = "bash ../../infrastructure/mail/vm/stalwart-postdeploy"
+set -euo pipefail
+CLI_IMAGE=stalwartlabs/cli:2.0.0@sha256:8588aa3ea88ed740f83292ab37760869541df3da39cd1c8e6494fb43ece888c9
+bash ../../platform/docker-vm/komodo-postdeploy stalwart
+set -a; . ./.env; set +a
+if [ "${STALWART_RECOVERY_MODE:-0}" = 1 ]; then echo "stalwart: recovery mode, plan not applied"; exit 0; fi
+if [ ! -s plan/plan.ndjson ]; then echo "stalwart: no plan/plan.ndjson, nothing to apply"; exit 0; fi
+if [ -z "${STALWART_GITOPS_PASSWORD:-}" ]; then echo "stalwart: no STALWART_GITOPS_PASSWORD in OpenBao, plan not applied" >&2; exit 1; fi
+docker run --rm -i --network host -e STALWART_URL="${STALWART_URL:-http://127.0.0.1:8080}" \
+  -e STALWART_USER=gitops -e STALWART_PASSWORD="$STALWART_GITOPS_PASSWORD" \
+  "$CLI_IMAGE" apply --file /dev/stdin < plan/plan.ndjson
+docker restart stalwart >/dev/null
+bash ../../platform/docker-vm/komodo-postdeploy stalwart
+echo "stalwart: plan applied, restarted"

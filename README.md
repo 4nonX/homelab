@@ -47,7 +47,9 @@ Proxmox VE host  ─ ZFS pool "mainpool" (sanoid snapshots)
   ├─ VM  komodo     Komodo Core: pulls the git repo, deploys changed stacks
   ├─ LXC bao        OpenBao: all stack secrets, auto-unseal via AWS KMS
   ├─ LXC samba      SMB shares on ZFS datasets, snapshots as "Previous Versions"
-  └─ LXC access     second newt: a way into the admin UIs that survives a broken Docker VM
+  ├─ LXC access     second newt: a way into the admin UIs that survives a broken Docker VM
+  └─ VM  mail       Stalwart + Bulwark webmail, data on the only encrypted dataset;
+                    public face: a small VPS (TCP pass-through in, Postfix out) over WireGuard
 ```
 
 - **Outside = inside.** Every public route ends at the internal Traefik on the Docker VM, the same router the LAN uses.
@@ -57,7 +59,7 @@ Proxmox VE host  ─ ZFS pool "mainpool" (sanoid snapshots)
 - **Nothing calls in.** Komodo polls git, Renovate runs in GitHub Actions, the tunnel is outbound. No webhook and no
   port on the home router.
 
-Details: [docs/architecture.md](docs/architecture.md).
+Details: [docs/architecture.md](docs/architecture.md). Mail: [infrastructure/mail/](infrastructure/mail/README.md).
 
 ---
 

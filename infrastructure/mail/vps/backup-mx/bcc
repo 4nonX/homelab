@@ -1,0 +1,3 @@
+# every message the backup MX accepts for these gets a wrapped copy to user@family.example
+user@example.com          copy@backup-copy.invalid
+postmaster@example.com   copy@backup-copy.invalid

@@ -1,0 +1,3 @@
+#!/bin/sh
+# prints the export app password from the stalwart stack's .env (rendered from OpenBao by Komodo pre-deploy)
+sed -n "s/^MAIL_EXPORT_PASSWORD=//p" /srv/local/komodo/repos/<gitops-repo>/stacks/stalwart/.env | tr -d "'\""

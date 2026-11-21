@@ -1,0 +1,10 @@
+# /etc/wireguard/wg0.conf on the mail VPS (setup.sh fills PrivateKey from /etc/wireguard/vps.key).
+[Interface]
+Address = 10.200.0.1/30
+ListenPort = 51820
+PrivateKey = __PRIVATE_KEY__
+
+[Peer]
+# VM mail (home, behind CGNAT: it dials in, no Endpoint here). Public key printed by infrastructure/mail/vm/setup.sh.
+PublicKey = __MAIL_VM_PUBLIC_KEY__
+AllowedIPs = 10.200.0.2/32

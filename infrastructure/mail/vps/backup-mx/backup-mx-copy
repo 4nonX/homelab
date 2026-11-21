@@ -1,0 +1,41 @@
+#!/usr/bin/python3
+# backup-mx-copy SENDER RECIPIENT  (Postfix pipe, stdin = message accepted by the backup MX)
+# Sends a NEW message "[via backup] <subject>" to user@family.example with the original attached unchanged
+# (message/rfc822). The original keeps its DKIM signature; the wrapper is our own mail (SPF of the VPS), so the
+# copy passes DMARC at the receiver without SRS. The original itself stays queued and goes home to Stalwart.
+import sys, subprocess, email, email.policy, email.utils
+from email.message import EmailMessage
+TO = "user@family.example"
+FROM = "postmaster@example.com"
+sender = sys.argv[1] if len(sys.argv) > 1 else ""
+rcpt = sys.argv[2] if len(sys.argv) > 2 else ""
+raw = sys.stdin.buffer.read()
+try:
+    orig = email.message_from_bytes(raw, policy=email.policy.default)
+    subj = str(orig.get("Subject", "(kein Betreff)"))
+    ofrom = str(orig.get("From", sender))
+except Exception:
+    orig, subj, ofrom = None, "(nicht lesbar)", sender
+m = EmailMessage()
+m["From"] = email.utils.formataddr(("Backup-MX example.com", FROM))
+m["To"] = TO
+m["Subject"] = "[via backup] " + subj.replace("\n", " ").replace("\r", " ")[:200]
+m["Date"] = email.utils.formatdate(localtime=True)
+m["Message-ID"] = email.utils.make_msgid(domain="mail.example.com")
+m["Auto-Submitted"] = "auto-generated"
+m["X-Backup-MX"] = "yes"
+m.set_content(
+    "Der Mailserver zu Hause war nicht erreichbar. Diese Mail hat der Backup-MX (mail.example.com VPS) angenommen.\n"
+    "Das Original liegt in der Warteschlange des VPS und wird an " + rcpt + " zugestellt, sobald der Server wieder da ist.\n\n"
+    "Von:  " + ofrom + "\nAn:   " + rcpt + "\nBetreff: " + subj + "\n\nDas Original hängt unverändert an.\n")
+try:
+    m.make_mixed()
+    part = email.message.MIMEPart(policy=email.policy.default)
+    part["Content-Type"] = "message/rfc822"
+    part["Content-Disposition"] = 'attachment; filename="original.eml"'
+    part.set_payload([email.message_from_bytes(raw, policy=email.policy.default)])
+    m.attach(part)
+except Exception:
+    m.add_attachment(raw, maintype="application", subtype="octet-stream", filename="original.eml")
+r = subprocess.run(["/usr/sbin/sendmail", "-i", "-f", FROM, TO], input=m.as_bytes(policy=email.policy.SMTP))
+sys.exit(0 if r.returncode == 0 else 75)   # 75 = EX_TEMPFAIL: Postfix retries

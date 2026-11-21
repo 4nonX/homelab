@@ -1,0 +1,38 @@
+# bulwark - webmail for Stalwart (JMAP), https://webmail.example.com. Runs on Komodo server "mail" (VM 105) next to
+# Stalwart; its data (encrypted user settings, admin config, session secret) lives on the encrypted mail disk.
+# Overview: infrastructure/mail/README.md. Upstream: https://github.com/bulwarkmail/webmail (docker-compose.yml, .env.example).
+#
+# Public way in: Pangolin resource webmail.example.com (Pangolin SSO in front) -> newt on VM docker -> 192.0.2.21:3000.
+# The browser talks JMAP straight to https://mail.example.com (Stalwart, permissive CORS; from outside through the
+# mail VPS on 443, in the LAN via the AdGuard rewrite to 192.0.2.21). The server side checks sign-ins against the
+# same URL, resolved in the LAN.
+# No secrets: SESSION_SECRET is generated on first start and kept in /app/data/admin-state; the admin dashboard is
+# reached by signing in as a Stalwart admin (postmaster, STALWART_ADMIN_ACCESS=auto, the default).
+name: bulwark
+services:
+  bulwark:
+    image: ghcr.io/bulwarkmail/webmail:1.21.2@sha256:037b85b1433233d2d7eebb83f928df5ecc3b4adc91dc7e4c55f0a2f69024e754
+    container_name: bulwark
+    restart: unless-stopped
+    environment:
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+      APP_NAME: "example.com Mail"
+      JMAP_SERVER_URL: "https://mail.example.com"
+      STALWART_FEATURES: "true"
+      SETTINGS_SYNC_ENABLED: "true"
+      # 2FA and app passwords (Thunderbird) are managed in Stalwart's own account page
+      ACCOUNT_MANAGEMENT_URL: "https://mail.example.com/account/"
+      ACCOUNT_MANAGEMENT_LABEL: "Konto & Sicherheit (2FA, App-Passwörter)"
+      # one proxy hop appends X-Forwarded-For: Pangolin's Traefik (newt forwards the connection unchanged)
+      TRUSTED_PROXY_DEPTH: "1"
+      BULWARK_TELEMETRY: "off"
+    volumes:
+      # everything Bulwark keeps lives under /app/data (settings, admin, admin-state, telemetry, plugin-secrets,
+      # version-check); the folder is created owned by the image's user 1001 by the stack's pre_deploy
+      - /srv/mail/bulwark:/app/data
+    ports:
+      # LAN address of VM mail: newt (VM docker) is the only intended client
+      - "192.0.2.21:3000:3000"
+    security_opt:
+      - no-new-privileges:true

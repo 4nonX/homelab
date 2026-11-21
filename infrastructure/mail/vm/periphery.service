@@ -1,0 +1,17 @@
+[Unit]
+Description=Komodo Periphery agent (outbound to Komodo Core at 192.0.2.18), server "mail"
+After=docker.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/mail
+
+[Service]
+Environment="HOME=/root"
+# first start only: PERIPHERY_ONBOARDING_KEY=... (Komodo UI, server "mail"); remove the file after onboarding
+EnvironmentFile=-/etc/komodo/periphery.env
+ExecStart=/usr/local/bin/periphery --config-path /etc/komodo/periphery.config.toml
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

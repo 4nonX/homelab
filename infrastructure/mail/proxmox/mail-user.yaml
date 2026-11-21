@@ -1,0 +1,12 @@
+#cloud-config
+hostname: mail
+timezone: Europe/Berlin
+disable_root: false
+ssh_pwauth: false
+users:
+  - name: root
+    ssh_authorized_keys: ["<your SSH public key>"]
+package_update: true
+packages: [qemu-guest-agent, rsync, python3, curl, ca-certificates, gnupg, jq, git, unattended-upgrades]
+runcmd:
+  - systemctl enable --now qemu-guest-agent

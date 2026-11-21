@@ -14,6 +14,7 @@ State: November 2026.
 | `/media/mainpool/media` (library + downloads) | ZFS dataset | short |
 | `mainpool/documents` (Samba only) | ZFS dataset | daily |
 | `mainpool/backups/openbao` (Raft snapshots) | ZFS dataset | important |
+| `/srv/mail` on VM mail (Stalwart, Bulwark) | ext4 data disk = zvol in the **encrypted** dataset `mainpool/mail` | important |
 
 Snapshot templates ([sanoid.conf](../platform/proxmox/sanoid.conf)):
 
@@ -34,8 +35,10 @@ irreplaceable to a storage box at a European provider, outside the house and out
 - **Encrypted before it leaves.** restic encrypts and deduplicates on the host; the box only stores encrypted packs.
   The target is reached over SFTP with a dedicated key, a pinned host key and a sub-account locked to its own folder.
 - **What:** documents, photo library (without regenerable thumbnails and transcodes), Nextcloud files, websites,
-  all app data and named volumes, OpenBao Raft snapshots. **Not:** the media library (replaceable), guest system disks.
-- **Retention:** 7 daily, 4 weekly, 6 monthly; prune weekly.
+  all app data and named volumes, OpenBao Raft snapshots, the mail disk (its snapshot clone stays inside the
+  encrypted dataset; the run refuses to start while the dataset is locked). **Not:** the media library (replaceable), guest system disks.
+- **Retention:** 7 daily, 4 weekly, 6 monthly, grouped by host and tag (adding a path does not start a new,
+  never-thinned group); prune weekly.
 - **Checks:** every Sunday `restic check` downloads and decrypts a 5 % sample of the stored data. Verification
   without touching production: `restic dump` of a file piped into `sha256sum`, compared with the live file.
 - **Alerting:** a systemd `OnFailure` unit mails the journal excerpt; successful runs stay silent.

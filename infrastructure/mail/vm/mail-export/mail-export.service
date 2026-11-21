@@ -1,0 +1,14 @@
+[Unit]
+Description=Portable mail export: user@example.com as Maildir into /srv/mail/export (mbsync, pull only)
+RequiresMountsFor=/srv/mail
+After=docker.service
+ConditionPathExists=/srv/mail/export
+
+[Service]
+Type=oneshot
+# mbsync refuses to start without HOME (state files)
+Environment=HOME=/root
+ExecStart=/usr/bin/mbsync -c /etc/mail-export/mbsyncrc -a
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=6h
