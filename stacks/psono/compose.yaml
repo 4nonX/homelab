@@ -1,0 +1,142 @@
+# psono - password manager: API server, web client and admin portal in one image (psono/psono-combo), own PostgreSQL
+# based on the upstream guide (doc.psono.com, "Install Psono CE": docker run of psono-combo) and the image's own start
+# script and settings.py (7.5.12-4.9.9-1.10.6)
+# adapted: pinned images, database in the stack, data path, host port, every setting as a PSONO_* variable instead of
+# a mounted settings.yaml (secrets in .env), web client config from a variable, token cleanup as a sidecar instead of
+# a host cron job, health check with a start period
+name: psono
+
+# Server settings, shared by the server and the cleanup sidecar (both load them at start).
+x-settings: &settings
+  # Server keys, generated once with the image's own generator (python3 ./psono/generateserverkeys.py).
+  # Never change them afterwards.
+  # The image contains a settings.yaml with public sample keys as fallback: every key is therefore required here,
+  # a missing one fails the deploy instead of starting with a sample key.
+  PSONO_SECRET_KEY: "${SECRET_KEY:?missing, rendered from OpenBao kv/stacks/psono}"
+  PSONO_ACTIVATION_LINK_SECRET: "${ACTIVATION_LINK_SECRET:?missing, rendered from OpenBao kv/stacks/psono}"
+  PSONO_DB_SECRET: "${DB_SECRET:?missing, rendered from OpenBao kv/stacks/psono}"
+  PSONO_EMAIL_SECRET_SALT: "${EMAIL_SECRET_SALT:?missing, rendered from OpenBao kv/stacks/psono}"
+  PSONO_PRIVATE_KEY: "${PRIVATE_KEY:?missing, rendered from OpenBao kv/stacks/psono}"
+  PSONO_PUBLIC_KEY: "${PUBLIC_KEY:?missing, rendered from OpenBao kv/stacks/psono}"
+  PSONO_ADMIN_RECOVERY_PUBLIC_KEY: "${ADMIN_RECOVERY_PUBLIC_KEY:?missing, rendered from OpenBao kv/stacks/psono}"
+  PSONO_DEBUG: "False"
+  PSONO_WEB_CLIENT_URL: "https://psono.example.com"
+  PSONO_HOST_URL: "https://psono.example.com/server"
+  # last part of every username (name@example.com); independent of the email address of the account
+  PSONO_ALLOWED_DOMAINS: "example.com"
+  # real client IP for throttling and logs: X-Forwarded-For arrives as "client, newt, traefik" from outside
+  # (Pangolin -> newt -> internal Traefik -> nginx in this container) and "client, traefik" from the LAN;
+  # the server takes the entry this many places from the end, or the first one if there are fewer
+  PSONO_NUM_PROXIES: "3"
+  # registration closed (the accounts exist). For a new account: "True" here and "allow_registration": true below
+  # for the time of the signup; only addresses of this mail domain can register, after confirming a mail sent there
+  PSONO_ALLOW_REGISTRATION: "False"
+  PSONO_REGISTRATION_EMAIL_FILTER: "example.com"
+  # empty = no favicons: with the default (https://favicon.psono.com/v1/icon/) the browser sends the site name of
+  # every entry to that service
+  PSONO_FAVICON_SERVICE_URL: ""
+  # no MANAGEMENT_ENABLED: the admin API behind /portal stays off
+  # mail (account activation, new-login notices, lost password) through the own mail server, with an app password
+  # that may only send
+  PSONO_EMAIL_FROM: "psono@example.com"
+  PSONO_EMAIL_HOST: "mail.example.com"
+  PSONO_EMAIL_PORT: "587"
+  PSONO_EMAIL_USE_TLS: "True"
+  PSONO_EMAIL_USE_SSL: "False"
+  PSONO_EMAIL_HOST_USER: "psono@example.com"
+  PSONO_EMAIL_HOST_PASSWORD: "${EMAIL_HOST_PASSWORD:?missing, rendered from OpenBao kv/stacks/psono}"
+  PSONO_EMAIL_TIMEOUT: "10"
+  PSONO_DATABASES_DEFAULT_HOST: "postgres"
+  PSONO_DATABASES_DEFAULT_PORT: "5432"
+  PSONO_DATABASES_DEFAULT_NAME: "psono"
+  PSONO_DATABASES_DEFAULT_USER: "psono"
+  PSONO_DATABASES_DEFAULT_PASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/psono}"
+
+services:
+  postgres:
+    image: postgres:16@sha256:2d5c77ae9b0e0944ffb92f8d8fc2fa2edb215cb0976da8bac34df917af417e87
+    container_name: psono-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # the only role of this instance and therefore its superuser: the first migration creates the extensions
+      # pgcrypto and ltree
+      POSTGRES_USER: psono
+      POSTGRES_DB: psono
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/psono}"
+    volumes:
+      - /srv/appdata/psono/postgres:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP: during the first initialisation PostgreSQL only listens on its socket and is not ready for psono yet
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U psono -d psono"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  psono:
+    image: psono/psono-combo:7.5.12-4.9.9-1.10.6@sha256:20b9ebcf0eb3f2ce6fcd837be022748ae979a59ab3d9a9f9b48d2f2a400d2ae1
+    container_name: psono
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    sysctls:
+      net.core.somaxconn: 65535
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *settings
+      # written to the web client's and the admin portal's config.json at start (the image ships them without a
+      # server address). "domain" is what the login form appends to a bare username.
+      PSONO_WEBCLIENT_CONFIG_JSON: |
+        {
+          "backend_servers": [{"title": "Home", "url": "https://psono.example.com/server", "domain": "example.com"}],
+          "base_url": "https://psono.example.com/",
+          "allow_custom_server": false,
+          "allow_registration": false,
+          "allow_lost_password": true,
+          "allow_delete_account": true,
+          "authentication_methods": ["AUTHKEY"]
+        }
+      PSONO_PORTAL_CONFIG_JSON: |
+        {
+          "backend_servers": [{"title": "Home", "url": "https://psono.example.com/server", "domain": "example.com"}],
+          "base_url": "https://psono.example.com/",
+          "allow_custom_server": false,
+          "allow_registration": false,
+          "allow_lost_password": true,
+          "authentication_methods": ["AUTHKEY"]
+        }
+    ports:
+      - "${PSONO_PORT}:80"
+    healthcheck:
+      # The image checks the same URL every 2 minutes without a start period, so a deploy would sit in "starting"
+      # for 2 minutes. Here: every 10 s until the first success (database migrations run before the server starts),
+      # then every 2 minutes. Not more often: /server/healthcheck/ is throttled to 61 requests per hour per client.
+      # It also compares the clock with time.google.com (NTP), so it fails without outbound UDP 123.
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost/server/healthcheck/"]
+      interval: 2m
+      timeout: 10s
+      retries: 3
+      start_period: 3m
+      start_interval: 10s
+
+  # deletes expired login tokens once a day (upstream: a host cron job running "manage.py cleartoken");
+  # first run an hour after each start, so it never races the migrations of a fresh deploy
+  cleanup:
+    image: psono/psono-combo:7.5.12-4.9.9-1.10.6@sha256:20b9ebcf0eb3f2ce6fcd837be022748ae979a59ab3d9a9f9b48d2f2a400d2ae1
+    container_name: psono-cleanup
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *settings
+    command: ["/bin/sh", "-c", "sleep 3600; while :; do python3 /root/psono/manage.py cleartoken; sleep 86400; done"]
+    healthcheck:
+      # the image's check asks the web server, which does not run in this container
+      disable: true

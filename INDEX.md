@@ -59,6 +59,7 @@ Each folder: `compose.yaml` (sanitized, pinned images) and `.env.example` (keys 
 | [nextcloud](stacks/nextcloud/) | [.env.example](stacks/nextcloud/.env.example), [compose.yaml](stacks/nextcloud/compose.yaml) |
 | [paperless-ngx](stacks/paperless-ngx/) | [.env.example](stacks/paperless-ngx/.env.example), [compose.yaml](stacks/paperless-ngx/compose.yaml) |
 | [pinchflat](stacks/pinchflat/) | [compose.yaml](stacks/pinchflat/compose.yaml) |
+| [psono](stacks/psono/) | [.env.example](stacks/psono/.env.example), [compose.yaml](stacks/psono/compose.yaml) |
 | [searxng](stacks/searxng/) | [compose.yaml](stacks/searxng/compose.yaml) |
 | [stremio](stacks/stremio/) | [compose.yaml](stacks/stremio/compose.yaml) |
 | [stremio-server](stacks/stremio-server/) | [compose.yaml](stacks/stremio-server/compose.yaml) |
