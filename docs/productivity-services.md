@@ -54,7 +54,7 @@ desktop, mobile and web clients.
 |---|---|
 | `postgres` | PostgreSQL 16 for Synapse |
 | `matrix-render` | one-shot job: renders `homeserver.yaml`, `livekit.yaml` and the web client's `config.json` from [render/](../stacks/matrix/render/) and the secrets in `.env`, generates the signing key once |
-| `synapse` | homeserver (`matrix.example.com`): client API, federation over 443 (`.well-known`), sign-in through authentik with one local fallback administrator |
+| `synapse` | homeserver (`matrix.example.com`): client API, federation over 443 (`.well-known`), sign-in through authentik with one local fallback administrator, self-registration only with an invite token |
 | `web` | WizardChat web client (`chat.example.com`), a Discord-like Matrix client; its desktop and mobile apps use the same homeserver |
 | `livekit` | SFU for calls (MatrixRTC); signalling through the internal Traefik (`sfu.example.com`), media on 7881/tcp and 7882/udp |
 | `lk-jwt` | lk-jwt-service (`rtc.example.com`): turns a Matrix OpenID token into a LiveKit token, only for users of this homeserver |
@@ -65,6 +65,10 @@ desktop, mobile and web clients.
 - **Call media without open ports at home:** LiveKit runs in single-port mode and advertises the Pangolin VPS as its
   address; two Pangolin raw resources forward 7881/tcp and 7882/udp through the tunnel
   ([Pangolin edge](../infrastructure/networking/pangolin/README.md#raw-tcpudp-resources-call-media-of-the-matrix-stack)).
+- **Invites without authentik accounts:** registration is on but needs a registration token
+  ([invite.sh](../stacks/matrix/invite.sh) creates, lists and revokes them, with a number of uses and an expiry).
+  Invited accounts are Matrix only (password login, at least 12 characters) and get no access to any other app.
+  `allow_existing_users` is off, so an authentik sign-in never lands in a self-registered account of the same name.
 - **Keep `signing.key`:** it is the server's federation identity and lives next to the database in
   `/srv/appdata/matrix/synapse`; everything else in that folder is rendered on every deploy.
 - Log redaction ([komodo-redact.py](../platform/docker-vm/komodo-redact.py)) masks the values of `*KEY*` variables, so

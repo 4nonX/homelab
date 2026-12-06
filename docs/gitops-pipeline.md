@@ -59,7 +59,10 @@ Nothing calls into the home network: Komodo polls git, there is no webhook.
 3. Create the Komodo stack like the others: git mode, `pre_deploy`, `post_deploy`, compose wrapper.
    [`set-postdeploy.sh`](../platform/komodo/set-postdeploy.sh) adds the post-deploy hook to any stack that lacks it.
 4. Push. A never-deployed stack counts as changed and is deployed within 5 minutes.
-5. Public? Add it to the route table in `gen.py`, regenerate, push, then create the Pangolin resource.
+5. Public? Add it to the route table in `gen.py`, regenerate `routes.yml`, push, then create the Pangolin resource.
+   Traefik reloads the file by itself; Komodo redeploys the stack for it (`requires = "Redeploy"` on that config
+   file: `up -d`, the container is kept) so its deployed state matches git. A CI check fails when `routes.yml` is not
+   exactly what `gen.py` generates.
 
 ## Operating notes
 
