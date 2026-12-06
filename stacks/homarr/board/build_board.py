@@ -33,7 +33,7 @@ MODULES = [
     ("Media automation", ["Sonarr", "Radarr", "Lidarr", "Prowlarr", "Bazarr", "qBittorrent", "Maintainerr", "ReadMeABook", "Bookkeep"]),
     ("Files", ["Nextcloud", "Immich", "Paperless", "Office", "BentoPDF"]),
     ("Notes", ["Trilium", "Memos", "BookStack"]),
-    ("Projects", ["Forgejo", "danvas", "typehaus", "Haven", "Portfolio", "DPlaneOS site"]),
+    ("Projects", ["Forgejo", "danvas", "typehaus", "Portfolio", "DPlaneOS site"]),
     ("Money and time", ["Sure", "Wallos", "Calendar"]),
     ("Operations", ["Proxmox", "Pangolin", "authentik", "Dockpeek", "NetBox", "SearXNG"]),
 ]

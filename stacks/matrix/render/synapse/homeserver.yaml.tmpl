@@ -74,6 +74,11 @@ oidc_providers:
 encryption_enabled_by_default_for_room_type: all
 # URL previews make the server fetch links posted in encrypted rooms: off
 url_preview_enabled: false
+# phone notifications go through the app's push gateway (WizardChat: push.wizardchat.org to Google/Apple; F-Droid
+# build: UnifiedPush) and only carry room and event IDs plus unread counts: no sender names, room names or message
+# text leave this server that way. The app wakes up and fetches (and decrypts) the event itself.
+push:
+  include_content: false
 
 presence:
   enabled: true

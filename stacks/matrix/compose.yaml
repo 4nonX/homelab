@@ -80,6 +80,9 @@ services:
     ports:
       - "${MATRIX_PORT_8008}:8008"
     # health check: the image's own (curl http://localhost:8008/health)
+    labels:
+      # restarted by komodo-render-watch when matrix-render changed these files (Synapse reads them only at start)
+      home.render-watch: "/srv/appdata/matrix/synapse/homeserver.yaml /srv/appdata/matrix/synapse/log.config"
 
   web:
     # WizardChat (gitlab.com/wizardchat/wizardchat): Discord-style Matrix client, the same app as the desktop and
@@ -104,6 +107,9 @@ services:
       matrix-render:
         condition: service_completed_successfully
     command: ["--config", "/etc/livekit/livekit.yaml"]
+    labels:
+      # restarted by komodo-render-watch when matrix-render changed livekit.yaml (read only at start)
+      home.render-watch: "/srv/appdata/matrix/livekit/livekit.yaml"
     environment:
       LIVEKIT_KEYS: "${LIVEKIT_KEY:?missing, rendered from OpenBao kv/stacks/matrix}: ${LIVEKIT_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
     volumes:

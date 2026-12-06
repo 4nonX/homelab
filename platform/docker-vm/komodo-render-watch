@@ -1,0 +1,74 @@
+#!/bin/bash
+# komodo-render-watch pre|post <stack>: restarts containers whose rendered config files changed during a deploy.
+#
+# Some stacks render their config files in a one-shot job (matrix-render, affine_migration). The long-running
+# containers read those files only at start, and `docker compose up` does not recreate them when only the rendered
+# content changed (their compose definition is the same), so they would keep the old settings. A container opts in
+# with the label `home.render-watch: "<host file> [<host file> ...]"` (the rendered files it reads).
+#
+#   pre  <stack>  runs komodo-predeploy <stack>, then records a hash of every watched container's files
+#   post <stack>  restarts each watched container whose files now hash differently and that was not (re)started
+#                 by this deploy anyway, then runs komodo-postdeploy <stack> (health wait)
+#
+# Komodo: pre_deploy = "bash ../../platform/docker-vm/komodo-render-watch pre <stack>",
+#         post_deploy = "bash ../../platform/docker-vm/komodo-render-watch post <stack>"
+# (run directory is stacks/<stack>; runs from Komodo's clone, so changes arrive with git). The hash covers the
+# rendered output, so it catches template edits, secret changes in OpenBao and compose environment changes alike.
+# First deploy of a container (no record yet) or a missing record: nothing is restarted.
+set -u
+mode=${1:?usage: komodo-render-watch pre|post <stack>}
+stack=${2:?usage: komodo-render-watch pre|post <stack>}
+here=$(cd "$(dirname "$0")" && pwd)
+state_dir=/run/komodo-render-watch
+state=$state_dir/$stack
+
+# one line per watched container of the stack: <name><TAB><files>
+watched() {
+  docker ps -a --filter "label=com.docker.compose.project=$stack" --filter "label=home.render-watch" \
+    --format '{{.Names}}	{{.Label "home.render-watch"}}' | sort
+}
+
+# hash of a container's watched files (a missing file counts as its own value)
+files_hash() {
+  local f
+  for f in $1; do
+    if [ -f "$f" ]; then sha256sum "$f" | cut -d' ' -f1; else echo "missing $f"; fi
+  done | sha256sum | cut -d' ' -f1
+}
+
+case $mode in
+  pre)
+    komodo-predeploy "$stack" || exit $?
+    install -d -m 700 "$state_dir"
+    {
+      echo "epoch $(date +%s)"
+      watched | while IFS=$'\t' read -r name files; do
+        echo "$name $(files_hash "$files")"
+      done
+    } >"$state.tmp" && mv "$state.tmp" "$state"
+    echo "$stack: recorded $(($(wc -l <"$state") - 1)) watched container(s)"
+    ;;
+  post)
+    if [ -f "$state" ]; then
+      since=$(awk '$1 == "epoch" {print $2}' "$state")
+      while IFS=$'\t' read -r name files; do
+        old=$(awk -v n="$name" '$1 == n {print $2}' "$state")
+        [ -n "$old" ] || { echo "$name: no record before this deploy, left alone"; continue; }
+        new=$(files_hash "$files")
+        [ "$new" = "$old" ] && { echo "$name: rendered config unchanged"; continue; }
+        started=$(date -d "$(docker inspect -f '{{.State.StartedAt}}' "$name")" +%s 2>/dev/null || echo 0)
+        if [ "$started" -ge "${since:-0}" ]; then
+          echo "$name: rendered config changed, already started by this deploy"
+        else
+          echo "$name: rendered config changed, restarting"
+          docker restart "$name" >/dev/null || { echo "$name: restart failed" >&2; exit 1; }
+        fi
+      done < <(watched)
+      rm -f "$state"
+    else
+      echo "$stack: no record from pre_deploy, nothing restarted"
+    fi
+    exec bash "$here/komodo-postdeploy" "$stack"
+    ;;
+  *) echo "usage: komodo-render-watch pre|post <stack>" >&2; exit 2 ;;
+esac

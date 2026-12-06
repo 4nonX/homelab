@@ -35,6 +35,9 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+    labels:
+      # restarted by komodo-render-watch when the migration job changed config.json (read only at start)
+      home.render-watch: "/srv/appdata/affine/config/config.json"
 
   affine_migration:
     # one-shot: renders config.json, creates private.key if missing, runs the database migrations, exits 0

@@ -1,13 +1,13 @@
 # Homelab Infrastructure
 
 [![Status](https://img.shields.io/badge/status-production-success?style=flat-square)](https://github.com/4nonX/homelab)
-[![Stacks](https://img.shields.io/badge/stacks-37-blue?style=flat-square)](stacks/)
-[![Containers](https://img.shields.io/badge/containers-97-blue?style=flat-square)](stacks/)
+[![Stacks](https://img.shields.io/badge/stacks-36-blue?style=flat-square)](stacks/)
+[![Containers](https://img.shields.io/badge/containers-96-blue?style=flat-square)](stacks/)
 [![Hypervisor](https://img.shields.io/badge/Proxmox_VE-9-E57000?style=flat-square&logo=proxmox)](https://www.proxmox.com)
 [![Storage](https://img.shields.io/badge/storage-ZFS-orange?style=flat-square)](docs/data-protection.md)
 [![GitOps](https://img.shields.io/badge/deploy-GitOps_(Komodo)-6E40C9?style=flat-square)](docs/gitops-pipeline.md)
 
-A self-hosted home infrastructure: 37 Docker Compose stacks (97 containers) on a single Proxmox VE host, deployed
+A self-hosted home infrastructure: 36 Docker Compose stacks (96 containers) on a single Proxmox VE host, deployed
 by GitOps from a git repository, secrets in OpenBao, public access through a Pangolin tunnel with zero
 port-forwarding.
 
@@ -39,11 +39,11 @@ VPS: Pangolin (Traefik + Gerbil), TLS, identity-aware access
   │   WireGuard tunnel, outbound from home; no open ports at home
   ▼
 Proxmox VE host  ─ ZFS pool "mainpool" (sanoid snapshots)
-  ├─ VM  docker     Docker + Komodo Periphery, all 37 stacks
+  ├─ VM  docker     Docker + Komodo Periphery, all 36 stacks
   │     ├─ newt                tunnel client (Pangolin site)
   │     ├─ traefik-internal    one router for LAN and internet, authentik forward-auth
   │     ├─ authentik           SSO for every app that supports OIDC
-  │     └─ 34 app stacks       media, documents, notes, photos, passwords, chat, dev, dashboards
+  │     └─ 33 app stacks       media, documents, notes, photos, passwords, chat, dev, dashboards
   ├─ VM  komodo     Komodo Core: pulls the git repo, deploys changed stacks
   ├─ LXC bao        OpenBao: all stack secrets, auto-unseal via AWS KMS
   ├─ LXC samba      SMB shares on ZFS datasets, snapshots as "Previous Versions"
@@ -115,7 +115,7 @@ gated. Details: [docs/security.md](docs/security.md).
 | Notes and knowledge | [trilium](stacks/trilium/), [memos](stacks/memos/), [bookstack](stacks/bookstack/), [affine](stacks/affine/) (docs and whiteboards), [linkding](stacks/linkding/) (bookmarks) |
 | Chat and calls | [matrix](stacks/matrix/) (Synapse, WizardChat web client, LiveKit + lk-jwt-service for voice and video channels; every room end-to-end encrypted, call media through two Pangolin raw resources) |
 | Personal finance and planning | [sure](stacks/sure/), [wallos](stacks/wallos/), [calendar-ce](stacks/calendar-ce/) |
-| Development and own projects | [forgejo](stacks/forgejo/), [danvas](stacks/danvas/), [typehaus](stacks/typehaus/), [haven](stacks/haven/), [dan-portfolio](stacks/dan-portfolio/), [dplaneos-website2](stacks/dplaneos-website2/), [interlinea](stacks/interlinea/) (CAT team server) |
+| Development and own projects | [forgejo](stacks/forgejo/), [danvas](stacks/danvas/), [typehaus](stacks/typehaus/), [dan-portfolio](stacks/dan-portfolio/), [dplaneos-website2](stacks/dplaneos-website2/), [interlinea](stacks/interlinea/) (CAT team server) |
 | Passwords | [psono](stacks/psono/) (password manager, own PostgreSQL, settings as variables with the secrets from OpenBao), [vaultwarden](stacks/vaultwarden/) (Bitwarden-compatible, signups closed) |
 | Operations | [homarr](stacks/homarr/) (dashboard), [dockpeek](stacks/dockpeek/) (container overview), [netbox](stacks/netbox/) (inventory), [searxng](stacks/searxng/) |
 

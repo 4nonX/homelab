@@ -48,7 +48,6 @@ Each folder: `compose.yaml` (sanitized, pinned images) and `.env.example` (keys 
 | [dplaneos-website2](stacks/dplaneos-website2/) | [.env.example](stacks/dplaneos-website2/.env.example), [compose.yaml](stacks/dplaneos-website2/compose.yaml) |
 | [emby-arr](stacks/emby-arr/) | [.env.example](stacks/emby-arr/.env.example), [compose.yaml](stacks/emby-arr/compose.yaml) |
 | [forgejo](stacks/forgejo/) | [.env.example](stacks/forgejo/.env.example), [compose.yaml](stacks/forgejo/compose.yaml) |
-| [haven](stacks/haven/) | [.env.example](stacks/haven/.env.example), [compose.yaml](stacks/haven/compose.yaml) |
 | [homarr](stacks/homarr/) | [.env.example](stacks/homarr/.env.example), [compose.yaml](stacks/homarr/compose.yaml), [board/apply_style.py](stacks/homarr/board/apply_style.py), [board/board.css](stacks/homarr/board/board.css), [board/build_board.py](stacks/homarr/board/build_board.py), [board/hapi.py](stacks/homarr/board/hapi.py) |
 | [immich](stacks/immich/) | [.env.example](stacks/immich/.env.example), [compose.yaml](stacks/immich/compose.yaml) |
 | [interlinea](stacks/interlinea/) | [.env.example](stacks/interlinea/.env.example), [compose.yaml](stacks/interlinea/compose.yaml) |
@@ -93,6 +92,7 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 | [platform/docker-vm/komodo-bao-watch.timer](platform/docker-vm/komodo-bao-watch.timer) | Every 5 minutes |
 | [platform/docker-vm/komodo-compose](platform/docker-vm/komodo-compose) | Compose wrapper that masks secret values in Komodo's logs |
 | [platform/docker-vm/komodo-postdeploy](platform/docker-vm/komodo-postdeploy) | Komodo post_deploy: wait until all containers are running, healthy, stable |
+| [platform/docker-vm/komodo-render-watch](platform/docker-vm/komodo-render-watch) | Komodo pre/post deploy hooks: restart containers whose rendered config files changed |
 | [platform/docker-vm/komodo-predeploy](platform/docker-vm/komodo-predeploy) | Komodo pre_deploy: render the stack's .env from OpenBao |
 | [platform/docker-vm/komodo-redact.py](platform/docker-vm/komodo-redact.py) | Masking used by komodo-compose |
 | [platform/github/renovate.json](platform/github/renovate.json) | Renovate: pinned digests, grouped refreshes, DB majors blocked |

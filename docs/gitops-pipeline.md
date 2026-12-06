@@ -23,6 +23,13 @@ for each changed stack, on the Docker VM (Periphery, run directory = stacks/<sta
                    and fails the deploy
 ```
 
+Stacks that render config files in a one-shot job (`matrix`, `affine`) wrap both hooks in
+[`komodo-render-watch`](../platform/docker-vm/komodo-render-watch): `pre` runs `komodo-predeploy` and records a hash
+of the files each container labelled `home.render-watch` reads; `post` restarts the containers whose files changed
+(and that this deploy did not start anyway), then runs `komodo-postdeploy`. Without it, `up -d` would leave them on
+the old files, since only the rendered content changed, not their compose definition. It catches template edits,
+secrets rotated in OpenBao and changes to the render job's environment alike.
+
 Nothing calls into the home network: Komodo polls git, there is no webhook.
 
 ## Secrets: OpenBao

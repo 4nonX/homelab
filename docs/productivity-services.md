@@ -69,6 +69,12 @@ desktop, mobile and web clients.
   ([invite.sh](../stacks/matrix/invite.sh) creates, lists and revokes them, with a number of uses and an expiry).
   Invited accounts are Matrix only (password login, at least 12 characters) and get no access to any other app.
   `allow_existing_users` is off, so an authentik sign-in never lands in a self-registered account of the same name.
+- **Phone notifications** go through each app's push gateway (WizardChat: its own gateway to Google or Apple; the
+  F-Droid build uses UnifiedPush with a distributor app such as ntfy). `push.include_content: false`, so only room
+  ID, event ID and unread count leave the server; the app fetches and decrypts the message itself. Sideloaded iOS
+  builds get no push (re-signed bundle ID).
+- **Rendered config reaches the running services:** Synapse and LiveKit read their files only at start;
+  [komodo-render-watch](../platform/docker-vm/komodo-render-watch) restarts them after a deploy that changed them.
 - **Keep `signing.key`:** it is the server's federation identity and lives next to the database in
   `/srv/appdata/matrix/synapse`; everything else in that folder is rendered on every deploy.
 - Log redaction ([komodo-redact.py](../platform/docker-vm/komodo-redact.py)) masks the values of `*KEY*` variables, so
