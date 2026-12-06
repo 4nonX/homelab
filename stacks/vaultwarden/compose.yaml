@@ -1,0 +1,37 @@
+# vaultwarden - Bitwarden-compatible password server (official Bitwarden apps, browser extension, web vault)
+# based on the upstream example (dani-garcia/vaultwarden, README / .env.template, 1.37.5)
+# adapted: pinned image, data path, host port, no admin panel, signups closed
+name: vaultwarden
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f
+    container_name: vaultwarden
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: Europe/Berlin
+      DOMAIN: "https://vault.example.com"
+      # no ADMIN_TOKEN: the /admin page stays disabled, all settings live here
+      SIGNUPS_ALLOWED: "false"
+      # empty = nobody can register; for a new account set a domain here for the time of the signup
+      SIGNUPS_DOMAINS_WHITELIST: ""
+      SIGNUPS_VERIFY: "true"
+      INVITATIONS_ALLOWED: "false"
+      ORG_CREATION_USERS: "user@example.com"
+      PASSWORD_HINTS_ALLOWED: "false"
+      SHOW_PASSWORD_HINT: "false"
+      # real client IP from the internal Traefik (login rate limit, logs); trusted only from non-public addresses
+      IP_HEADER: "X-Forwarded-For"
+      # mail (new-device notices, email verification, emergency access) through Stalwart, app password of the admin mailbox
+      SMTP_HOST: "mail.example.com"
+      SMTP_PORT: "587"
+      SMTP_SECURITY: "starttls"
+      SMTP_FROM: "user@example.com"
+      SMTP_FROM_NAME: "Vaultwarden"
+      SMTP_USERNAME: "user@example.com"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:?missing, rendered from OpenBao kv/stacks/vaultwarden}"
+    volumes:
+      - /srv/appdata/vaultwarden:/data
+    ports:
+      - "${VAULTWARDEN_PORT}:80"

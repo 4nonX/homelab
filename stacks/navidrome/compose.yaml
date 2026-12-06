@@ -3,7 +3,7 @@
 name: navidrome
 services:
   navidrome:
-    image: deluan/navidrome:0.64.2@sha256:59ce76e6e06193fbfbb1736a93b8468227e1ea663fc7b25b1da13fbb97f5197b
+    image: deluan/navidrome:0.65.0@sha256:318fc74c90d9483804c937c1e7c3481430f5e55f737026677413dc2f9183c975
     container_name: navidrome
     restart: unless-stopped
     ports:

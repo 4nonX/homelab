@@ -3,7 +3,7 @@
 name: haven
 services:
   haven:
-    image: ghcr.io/ancsemi/haven:4.29.0@sha256:160a9113281d6509a104b9d22687068481245bfbd959c51a584fdc35c09c2c11
+    image: ghcr.io/ancsemi/haven:4.31.0@sha256:57f7ab3f0caeec3770cd83741169c6ff64e42dd4949656dab90da53de539ecfe
     container_name: haven
     restart: unless-stopped
     environment:

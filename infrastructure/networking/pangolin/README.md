@@ -16,7 +16,8 @@ layers), [CrowdSec](../../security/crowdsec/README.md) (blocking on the VPS).
 | `traefik` | `traefik:v3` | TLS (Let's Encrypt), HTTP/3, middlewares; runs in Gerbil's network namespace |
 | `crowdsec` | `crowdsecurity/crowdsec` | reads Traefik's access log, decides bans; Traefik enforces them |
 
-Published on the VPS: **80/tcp, 443/tcp+udp, 51820/udp, 21820/udp**, the four ports Pangolin documents as required.
+Published on the VPS: **80/tcp, 443/tcp+udp, 51820/udp, 21820/udp**, the four ports Pangolin documents as required,
+plus **7881/tcp and 7882/udp** for the call media of the matrix stack ([raw resources](#raw-tcpudp-resources-call-media-of-the-matrix-stack)).
 Pangolin's own ports (3000-3002) stay on the Docker network, as in the official installer; Traefik and Gerbil reach
 Pangolin by container name. Compose file: [vps/docker-compose.yml](vps/docker-compose.yml).
 
@@ -46,6 +47,44 @@ browser login, and the apps have their own (OIDC) login.
 own and carries only a fallback resource for the Proxmox UI ([platform/access/](../../../platform/access/README.md)). Because the home line is behind CGNAT, its
 public address is shared and changes without notice; nothing depends on it except the CrowdSec allowlist, which reads
 newt's current endpoint from Pangolin's database ([CrowdSec](../../security/crowdsec/README.md#the-home-line)).
+
+## Raw TCP/UDP resources (call media of the matrix stack)
+
+LiveKit media ([matrix](../../../stacks/matrix/)) cannot go through an HTTP route, so two raw resources forward it
+from the VPS through newt to the Docker VM. Only these two ports; every other public route stays HTTP through the
+internal Traefik. They are not filtered by the CrowdSec bouncer (it is an HTTP middleware); LiveKit only accepts media
+for sessions that a signed-in user opened through `sfu.example.com`.
+
+| Protocol | Public port on the VPS | Target (site of the Docker VM) |
+|---|---|---|
+| TCP | 7881 | `192.0.2.15:7881` |
+| UDP | 7882 | `192.0.2.15:7882` |
+
+The public port must equal the target port: LiveKit advertises its own port numbers to the clients, together with the
+VPS address (`LIVEKIT_NODE_IP` in `stacks/matrix/compose.yaml`; update it if the VPS address changes).
+
+On the VPS (`/opt/pangolin`), keep a copy of every file before editing it:
+
+1. `config/config.yml`, under `flags:`: `allow_raw_resources: true` (without it the dashboard offers no TCP/UDP resources).
+2. `config/traefik/traefik_config.yml`, under `entryPoints:`:
+
+       tcp-7881:
+         address: ":7881/tcp"
+       udp-7882:
+         address: ":7882/udp"
+
+3. `docker-compose.yml`, service `gerbil` (Traefik shares its network), under `ports:`:
+
+       - 7881:7881/tcp
+       - 7882:7882/udp
+
+   Then update the snapshot [vps/docker-compose.yml](vps/docker-compose.yml) the same way.
+4. `docker compose up -d` (recreates gerbil and traefik: every public route is down for a few seconds).
+5. Allow 7881/tcp and 7882/udp in the provider's cloud firewall of the VPS, if one is active.
+6. In Pangolin create the two resources from the table (resource type TCP / UDP, site of the Docker VM).
+
+Check from outside (mobile data): `nc -vz pangolin.example.com 7881` connects once the matrix stack runs; UDP shows up
+as a working call (`docker logs matrix-livekit` on the Docker VM lists the ICE candidate pair).
 
 ## VPS hardening
 

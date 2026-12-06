@@ -48,7 +48,7 @@ services:
       retries: 10
       start_period: 10s
   redis:
-    image: redis:alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    image: redis:alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     container_name: redis-nextcloud
     restart: unless-stopped
     command:
@@ -68,7 +68,7 @@ services:
   #  NEXTCLOUD - Main Application
   # --------------------------------------------------------------------------
   nextcloud:
-    image: nextcloud:35.0.3@sha256:8a7a65b8bae82a79568fec2ed9cf3e374a1944eda2a22ebe130d79463336fee3
+    image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
     container_name: nextcloud
     restart: unless-stopped
     depends_on:
@@ -107,7 +107,7 @@ services:
   #  CRON - Background Job Execution
   # --------------------------------------------------------------------------
   nextcloud-cron:
-    image: nextcloud:35.0.3@sha256:8a7a65b8bae82a79568fec2ed9cf3e374a1944eda2a22ebe130d79463336fee3
+    image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
     container_name: nextcloud-cron
     restart: unless-stopped
     depends_on:
@@ -131,7 +131,7 @@ services:
   #  NOTIFY_PUSH - Client Push (proxied at /push/)
   # --------------------------------------------------------------------------
   notify-push:
-    image: nextcloud:35.0.3@sha256:8a7a65b8bae82a79568fec2ed9cf3e374a1944eda2a22ebe130d79463336fee3
+    image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
     container_name: nextcloud-notify-push
     restart: unless-stopped
     depends_on:

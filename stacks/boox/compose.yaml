@@ -6,7 +6,7 @@ services:
   # AUDIOBOOKSHELF — audiobook & podcast server
   # ----------------------------------------------------------
   audiobookshelf:
-    image: ghcr.io/advplyr/audiobookshelf:2.37.2@sha256:b897c33f05972fb1bf484f7487bc878fa91ec8691335c1db6e2929c3a7658efa
+    image: ghcr.io/advplyr/audiobookshelf:2.38.0@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3
     container_name: audiobookshelf
     restart: unless-stopped
     environment:
@@ -26,7 +26,7 @@ services:
   # GRIMMORY — ebook library (Booklore-based, MariaDB only)
   # ----------------------------------------------------------
   grimmory:
-    image: grimmory/grimmory:v3.5.0@sha256:bf6fe21c6e247597f7869664a440b5a34242e2d2940575cae39c17bfaa66dc0b
+    image: grimmory/grimmory:v3.5.1@sha256:678d8e8af92f3587d4cfae28ffbe44854105ea56fed6b9590fc56b454f512585
     container_name: grimmory
     restart: unless-stopped
     depends_on:
@@ -49,7 +49,7 @@ services:
     networks:
       - books-net
   grimmory-db:
-    image: lscr.io/linuxserver/mariadb:11.8.9@sha256:cc9c523dead7690487d5892419b5c513c78bf398fe03b115e43a652ab75a237c
+    image: lscr.io/linuxserver/mariadb:11.8.10@sha256:080593de5277bcd9264e0b4e374657a019fdf77e2688996d05269548e0cef3bd
     container_name: grimmory-db
     restart: unless-stopped
     environment:
@@ -106,7 +106,7 @@ services:
       - books-net
       - mediastack
   bookkeep-db:
-    image: postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     container_name: bookkeep-db
     restart: unless-stopped
     environment:

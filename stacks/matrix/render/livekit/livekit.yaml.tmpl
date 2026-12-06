@@ -1,0 +1,17 @@
+# Rendered by matrix-render from stacks/matrix/render/livekit/livekit.yaml.tmpl. API keys: LIVEKIT_KEYS (environment).
+port: 7880
+rtc:
+  # single-port mode (udp_port without port_range_*): all media over one UDP port plus one TCP fallback port,
+  # so Pangolin needs only two raw resources
+  tcp_port: 7881
+  udp_port: 7882
+  # media arrives through Pangolin, so advertise the VPS address instead of discovering one via STUN
+  use_external_ip: false
+  node_ip: "${LIVEKIT_NODE_IP}"
+turn:
+  enabled: false
+room:
+  # rooms are created by lk-jwt-service for users of matrix.example.com only
+  auto_create: false
+logging:
+  level: info

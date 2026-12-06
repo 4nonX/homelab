@@ -1,0 +1,59 @@
+# interlinea - team server of Interlinea (own project, 4nonX/interlinea): shared termbases, memories and projects,
+# and the web app
+# based on the project's compose.yaml and docs/running.md (0.6.2)
+# adapted: pinned images, data path, host port, public address behind the internal Traefik, sign-in through
+# authentik (OIDC) with one local administrator as fallback, PostgreSQL health check over TCP (secrets in .env)
+name: interlinea
+services:
+  postgres:
+    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
+    container_name: interlinea-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # the only role of this instance and therefore its superuser: at its first start the server makes its four
+      # schemas and the extension pg_trgm
+      POSTGRES_USER: interlinea
+      POSTGRES_DB: interlinea
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/interlinea}"
+    volumes:
+      - /srv/appdata/interlinea/postgres:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP: during the first initialisation PostgreSQL only listens on its socket and is not ready yet
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U interlinea -d interlinea"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  server:
+    image: ghcr.io/4nonx/interlinea-server:0.6.2@sha256:1bfa57fe73ca35f7747d629b415f3b771f0144792b1446a71e21c599505f7af8
+    container_name: interlinea
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # the password is generated as letters and digits only, so it needs no escaping in the connection string
+      INTERLINEA_POSTGRES: "postgres://interlinea:${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/interlinea}@postgres:5432/interlinea?sslmode=disable"
+      INTERLINEA_PUBLIC_URL: "https://interlinea.example.com"
+      # behind the internal Traefik: marks the web app's cookie Secure and reads the client address from
+      # X-Forwarded-For. The server takes the last entry, which is right from the LAN; from outside the last entry
+      # is newt (Pangolin -> newt -> internal Traefik), so the per-address sign-in limit counts everyone outside as
+      # one address. The limit per account is not affected.
+      INTERLINEA_TRUST_PROXY: "true"
+      # first administrator, made while the server has no accounts; does nothing afterwards
+      INTERLINEA_ADMIN_USER: "admin"
+      INTERLINEA_ADMIN_PASSWORD: "${INTERLINEA_ADMIN_PASSWORD:?missing, rendered from OpenBao kv/stacks/interlinea}"
+      # sign-in through authentik. The server reads the provider's discovery document at every start and does not
+      # start without it: the authentik provider and application have to exist before the first deploy.
+      # Redirect address at the provider: https://interlinea.example.com/api/auth/oidc/callback
+      INTERLINEA_OIDC_ISSUER: "https://auth.example.com/application/o/interlinea/"
+      INTERLINEA_OIDC_NAME: "authentik"
+      INTERLINEA_OIDC_CLIENT_ID: "${INTERLINEA_OIDC_CLIENT_ID:?missing, rendered from OpenBao kv/stacks/interlinea}"
+      INTERLINEA_OIDC_CLIENT_SECRET: "${INTERLINEA_OIDC_CLIENT_SECRET:?missing, rendered from OpenBao kv/stacks/interlinea}"
+    ports:
+      - "${INTERLINEA_PORT}:8080"

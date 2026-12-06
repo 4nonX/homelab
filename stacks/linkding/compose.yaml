@@ -1,0 +1,38 @@
+# linkding - bookmark manager (replaces linkwarden)
+# based on the official docker-compose.yml and docs/Options.md (sissbruecker/linkding, 1.47.0)
+# adapted: pinned image, data path, host port, sign-in through authentik (OIDC) with the local superuser as fallback
+# (secrets in .env)
+name: linkding
+services:
+  linkding:
+    # plain image: no HTML snapshots of saved pages (that is the much larger "-plus" image with Chromium)
+    image: ghcr.io/sissbruecker/linkding:1.47.0@sha256:e35cb50e0581178f245125ffaa909c565416c94c9f22ace305a7d234a4345522
+    container_name: linkding
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # local superuser, made at start when it does not exist yet. The authentik sign-in lands in this account
+      # because it carries the same email address (set once); the password is the fallback
+      # for when authentik is down.
+      LD_SUPERUSER_NAME: "admin"
+      LD_SUPERUSER_PASSWORD: "${LD_SUPERUSER_PASSWORD:?missing, rendered from OpenBao kv/stacks/linkding}"
+      # POST requests arrive through the internal Traefik with an https origin
+      LD_CSRF_TRUSTED_ORIGINS: "https://linkding.example.com"
+      # client address in the request log from X-Forwarded-For (set by the internal Traefik)
+      LD_LOG_X_FORWARDED_FOR: "true"
+      # sign-in through authentik: adds the button to the login page, users are matched by email address.
+      # Redirect address at the provider: https://linkding.example.com/oidc/callback/
+      LD_ENABLE_OIDC: "True"
+      OIDC_OP_AUTHORIZATION_ENDPOINT: "https://auth.example.com/application/o/authorize/"
+      OIDC_OP_TOKEN_ENDPOINT: "https://auth.example.com/application/o/token/"
+      OIDC_OP_USER_ENDPOINT: "https://auth.example.com/application/o/userinfo/"
+      OIDC_OP_JWKS_ENDPOINT: "https://auth.example.com/application/o/linkding/jwks/"
+      OIDC_RP_SCOPES: "openid email profile"
+      OIDC_RP_CLIENT_ID: "${OIDC_RP_CLIENT_ID:?missing, rendered from OpenBao kv/stacks/linkding}"
+      OIDC_RP_CLIENT_SECRET: "${OIDC_RP_CLIENT_SECRET:?missing, rendered from OpenBao kv/stacks/linkding}"
+    volumes:
+      # SQLite database, secret key, favicons, previews
+      - /srv/appdata/linkding:/etc/linkding/data
+    ports:
+      - "${LINKDING_PORT}:9090"

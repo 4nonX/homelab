@@ -52,7 +52,7 @@ services:
     networks:
       - sure_net
   db:
-    image: postgres:16@sha256:2d5c77ae9b0e0944ffb92f8d8fc2fa2edb215cb0976da8bac34df917af417e87
+    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
     restart: unless-stopped
     volumes:
       - /srv/appdata/sure/pgdata:/var/lib/postgresql/data

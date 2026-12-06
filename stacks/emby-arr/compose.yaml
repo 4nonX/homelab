@@ -3,7 +3,7 @@
 name: emby-arr
 services:
   gluetun:
-    image: qmcgaw/gluetun:latest@sha256:cbafe0945d0fe5a3c55ca64d43a85c5db270458f4c645ee65797b527f6f57a64
+    image: qmcgaw/gluetun:latest@sha256:e524bca063181a11a56302669cb82b3e62217e379deeb5f52933ae2a8f80bf5b
     container_name: gluetun
     restart: unless-stopped
     environment:

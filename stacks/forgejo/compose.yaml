@@ -29,7 +29,7 @@ services:
     networks:
       - forgejo-net
   forgejo-db:
-    image: mariadb:11@sha256:d36f18d65a0459510b8b0f643b226a6d299e3206486e2b64ff20754a6d291707
+    image: mariadb:11@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
     container_name: forgejo-db
     restart: always
     environment:

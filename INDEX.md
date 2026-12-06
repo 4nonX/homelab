@@ -25,7 +25,7 @@ Map of every file in this repository. Stacks and legacy files are grouped by fol
 | [docs/gitops-pipeline.md](docs/gitops-pipeline.md) | Komodo, OpenBao rendering, Renovate, Trivy, health checks, adding a stack |
 | [docs/security.md](docs/security.md) | Security layers and deliberate non-decisions |
 | [docs/media-stack.md](docs/media-stack.md) | Arr suite + Emby notes |
-| [docs/productivity-services.md](docs/productivity-services.md) | Nextcloud, Immich, Paperless notes |
+| [docs/productivity-services.md](docs/productivity-services.md) | Files, notes, passwords, chat (Matrix), planning: what each stack is, sign-in, clients |
 | [docs/nextcloud-update-guide.md](docs/nextcloud-update-guide.md) | Post-update steps, failure diagnosis |
 
 ---
@@ -36,6 +36,7 @@ Each folder: `compose.yaml` (sanitized, pinned images) and `.env.example` (keys 
 
 | Stack | Files |
 |---|---|
+| [affine](stacks/affine/) | [.env.example](stacks/affine/.env.example), [compose.yaml](stacks/affine/compose.yaml), [render/config.json](stacks/affine/render/config.json), [render/render-config.mjs](stacks/affine/render/render-config.mjs) |
 | [authentik](stacks/authentik/) | [.env.example](stacks/authentik/.env.example), [compose.yaml](stacks/authentik/compose.yaml) |
 | [bentopdf](stacks/bentopdf/) | [.env.example](stacks/bentopdf/.env.example), [compose.yaml](stacks/bentopdf/compose.yaml) |
 | [bookstack](stacks/bookstack/) | [.env.example](stacks/bookstack/.env.example), [compose.yaml](stacks/bookstack/compose.yaml) |
@@ -48,28 +49,32 @@ Each folder: `compose.yaml` (sanitized, pinned images) and `.env.example` (keys 
 | [emby-arr](stacks/emby-arr/) | [.env.example](stacks/emby-arr/.env.example), [compose.yaml](stacks/emby-arr/compose.yaml) |
 | [forgejo](stacks/forgejo/) | [.env.example](stacks/forgejo/.env.example), [compose.yaml](stacks/forgejo/compose.yaml) |
 | [haven](stacks/haven/) | [.env.example](stacks/haven/.env.example), [compose.yaml](stacks/haven/compose.yaml) |
-| [homarr](stacks/homarr/) | [.env.example](stacks/homarr/.env.example), [compose.yaml](stacks/homarr/compose.yaml) |
+| [homarr](stacks/homarr/) | [.env.example](stacks/homarr/.env.example), [compose.yaml](stacks/homarr/compose.yaml), [board/apply_style.py](stacks/homarr/board/apply_style.py), [board/board.css](stacks/homarr/board/board.css), [board/build_board.py](stacks/homarr/board/build_board.py), [board/hapi.py](stacks/homarr/board/hapi.py) |
 | [immich](stacks/immich/) | [.env.example](stacks/immich/.env.example), [compose.yaml](stacks/immich/compose.yaml) |
-| [joplin](stacks/joplin/) | [.env.example](stacks/joplin/.env.example), [compose.yaml](stacks/joplin/compose.yaml) |
-| [linkwarden](stacks/linkwarden/) | [.env.example](stacks/linkwarden/.env.example), [compose.yaml](stacks/linkwarden/compose.yaml) |
-| [memos](stacks/memos/) | [compose.yaml](stacks/memos/compose.yaml) |
-| [navidrome](stacks/navidrome/) | [compose.yaml](stacks/navidrome/compose.yaml) |
+| [interlinea](stacks/interlinea/) | [.env.example](stacks/interlinea/.env.example), [compose.yaml](stacks/interlinea/compose.yaml) |
+| [linkding](stacks/linkding/) | [.env.example](stacks/linkding/.env.example), [compose.yaml](stacks/linkding/compose.yaml) |
+| [matrix](stacks/matrix/) | [.env.example](stacks/matrix/.env.example), [compose.yaml](stacks/matrix/compose.yaml), [render/render.py](stacks/matrix/render/render.py), [render/livekit/livekit.yaml.tmpl](stacks/matrix/render/livekit/livekit.yaml.tmpl), [render/synapse/homeserver.yaml.tmpl](stacks/matrix/render/synapse/homeserver.yaml.tmpl), [render/synapse/log.config.tmpl](stacks/matrix/render/synapse/log.config.tmpl), [render/web/config.json.tmpl](stacks/matrix/render/web/config.json.tmpl) |
+| [memos](stacks/memos/) | [.env.example](stacks/memos/.env.example), [compose.yaml](stacks/memos/compose.yaml) |
+| [navidrome](stacks/navidrome/) | [.env.example](stacks/navidrome/.env.example), [compose.yaml](stacks/navidrome/compose.yaml) |
 | [netbox](stacks/netbox/) | [.env.example](stacks/netbox/.env.example), [compose.yaml](stacks/netbox/compose.yaml), [sso.py.example](stacks/netbox/sso.py.example) |
 | [newt](stacks/newt/) | [.env.example](stacks/newt/.env.example), [compose.yaml](stacks/newt/compose.yaml) |
 | [nextcloud](stacks/nextcloud/) | [.env.example](stacks/nextcloud/.env.example), [compose.yaml](stacks/nextcloud/compose.yaml) |
 | [paperless-ngx](stacks/paperless-ngx/) | [.env.example](stacks/paperless-ngx/.env.example), [compose.yaml](stacks/paperless-ngx/compose.yaml) |
-| [pinchflat](stacks/pinchflat/) | [compose.yaml](stacks/pinchflat/compose.yaml) |
+| [pinchflat](stacks/pinchflat/) | [.env.example](stacks/pinchflat/.env.example), [compose.yaml](stacks/pinchflat/compose.yaml) |
 | [psono](stacks/psono/) | [.env.example](stacks/psono/.env.example), [compose.yaml](stacks/psono/compose.yaml) |
-| [searxng](stacks/searxng/) | [compose.yaml](stacks/searxng/compose.yaml) |
-| [stremio](stacks/stremio/) | [compose.yaml](stacks/stremio/compose.yaml) |
+| [searxng](stacks/searxng/) | [.env.example](stacks/searxng/.env.example), [compose.yaml](stacks/searxng/compose.yaml) |
+| [stremio](stacks/stremio/) | [.env.example](stacks/stremio/.env.example), [compose.yaml](stacks/stremio/compose.yaml) |
 | [stremio-server](stacks/stremio-server/) | [compose.yaml](stacks/stremio-server/compose.yaml) |
 | [sure](stacks/sure/) | [.env.example](stacks/sure/.env.example), [compose.yaml](stacks/sure/compose.yaml) |
-| [swingmusic](stacks/swingmusic/) | [compose.yaml](stacks/swingmusic/compose.yaml) |
+| [swingmusic](stacks/swingmusic/) | [.env.example](stacks/swingmusic/.env.example), [compose.yaml](stacks/swingmusic/compose.yaml) |
 | [tailscale](stacks/tailscale/) | [compose.yaml](stacks/tailscale/compose.yaml) |
-| [traefik-internal](stacks/traefik-internal/) | [.env.example](stacks/traefik-internal/.env.example), [compose.yaml](stacks/traefik-internal/compose.yaml), [config/traefik.yml](stacks/traefik-internal/config/traefik.yml), [gen.py](stacks/traefik-internal/gen.py) |
+| [traefik-internal](stacks/traefik-internal/) | [.env.example](stacks/traefik-internal/.env.example), [compose.yaml](stacks/traefik-internal/compose.yaml), [gen.py](stacks/traefik-internal/gen.py), [config/traefik.yml](stacks/traefik-internal/config/traefik.yml) |
 | [trilium](stacks/trilium/) | [.env.example](stacks/trilium/.env.example), [compose.yaml](stacks/trilium/compose.yaml) |
 | [typehaus](stacks/typehaus/) | [.env.example](stacks/typehaus/.env.example), [compose.yaml](stacks/typehaus/compose.yaml) |
-| [wallos](stacks/wallos/) | [compose.yaml](stacks/wallos/compose.yaml) |
+| [vaultwarden](stacks/vaultwarden/) | [.env.example](stacks/vaultwarden/.env.example), [compose.yaml](stacks/vaultwarden/compose.yaml) |
+| [wallos](stacks/wallos/) | [.env.example](stacks/wallos/.env.example), [compose.yaml](stacks/wallos/compose.yaml) |
+
+homarr board as code: [stacks/homarr/board/](stacks/homarr/board/) - rebuilds the start page (modules, tiles, layouts, style) through homarr's API
 
 Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py) - Route table generator: one table decides authentik per app
 
@@ -106,7 +111,7 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 | [platform/openbao/policies/raft-snapshot.hcl](platform/openbao/policies/raft-snapshot.hcl) | Policy for the snapshot AppRole: Raft snapshots only |
 | [platform/openbao/policies/stacks-read.hcl](platform/openbao/policies/stacks-read.hcl) | Policy for the Docker host: read stack secrets only |
 | [platform/proxmox/sanoid.conf](platform/proxmox/sanoid.conf) | ZFS snapshot policy |
-| [platform/proxmox/README.md](platform/proxmox/README.md) | Host settings: thin-pool autoextend, subscription notice, graphical VM consoles |
+| [platform/proxmox/README.md](platform/proxmox/README.md) | Host settings: thin-pool autoextend, web UI certificate (ACME DNS-01), subscription notice, graphical VM consoles |
 | [platform/proxmox/pve-nosub](platform/proxmox/pve-nosub) | Removes the subscription dialog; leaves the file alone if the code changed |
 | [platform/proxmox/99pve-nosub](platform/proxmox/99pve-nosub) | apt hook: re-applies pve-nosub after package updates |
 | [platform/access/README.md](platform/access/README.md) | Access LXC: second newt as fallback way in, design and lessons |
@@ -128,7 +133,7 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 
 | File | Description |
 |---|---|
-| [infrastructure/networking/pangolin/README.md](infrastructure/networking/pangolin/README.md) | The Pangolin edge: components, traffic flow, hardening, backup, lessons |
+| [infrastructure/networking/pangolin/README.md](infrastructure/networking/pangolin/README.md) | The Pangolin edge: components, traffic flow, raw TCP/UDP resources, hardening, backup, lessons |
 | [infrastructure/networking/traefik/README.md](infrastructure/networking/traefik/README.md) | The two Traefik layers (VPS edge and internal) and why there are two |
 | [infrastructure/security/crowdsec/README.md](infrastructure/security/crowdsec/README.md) | CrowdSec on the VPS: engine, fail-open bouncer, CGNAT home allowlist, rollout |
 | [infrastructure/networking/pangolin/vps/docker-compose.yml](infrastructure/networking/pangolin/vps/docker-compose.yml) | Compose file of the VPS: Pangolin, Gerbil, Traefik, CrowdSec |

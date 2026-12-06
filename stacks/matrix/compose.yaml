@@ -1,0 +1,132 @@
+# matrix - Matrix homeserver (Synapse) with web client (WizardChat) and group calls (LiveKit + lk-jwt-service, MatrixRTC)
+# based on the official images and docs: Synapse docker/README.md, Element Call docs/self-hosting.md,
+# lk-jwt-service README (0.10.0), LiveKit config-sample.yaml, WizardChat self-hosting docs (wizardchat.org/help)
+# adapted: pinned images, data paths, host ports, config files rendered by a one-shot job from render/ plus the
+# secrets in .env, sign-in through authentik (OIDC) with a local administrator as fallback, LiveKit in single-port
+# mode behind Pangolin raw resources (secrets in .env)
+name: matrix
+services:
+  postgres:
+    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
+    container_name: matrix-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: synapse
+      POSTGRES_DB: synapse
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/matrix}"
+      # Synapse refuses a database whose collation is not C
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C --data-checksums"
+    volumes:
+      - /srv/appdata/matrix/postgres:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP: during the first initialisation PostgreSQL only listens on its socket and is not ready yet
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U synapse -d synapse"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  matrix-render:
+    # one-shot: renders homeserver.yaml, log.config, livekit.yaml and the web client's config.json from render/ plus .env,
+    # creates the signing key if it is missing, exits 0. Runs on every deploy.
+    image: matrixdotorg/synapse:v1.166.0
+    container_name: matrix-render
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        python3 /render/render.py /render /out &&
+        python3 -m synapse.app.homeserver --config-path /data/homeserver.yaml --generate-keys &&
+        chown -R 991:991 /data
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/matrix}"
+      SYNAPSE_REGISTRATION_SHARED_SECRET: "${SYNAPSE_REGISTRATION_SHARED_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
+      SYNAPSE_MACAROON_SECRET_KEY: "${SYNAPSE_MACAROON_SECRET_KEY:?missing, rendered from OpenBao kv/stacks/matrix}"
+      SYNAPSE_FORM_SECRET: "${SYNAPSE_FORM_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
+      MATRIX_OIDC_CLIENT_ID: "${MATRIX_OIDC_CLIENT_ID:?missing, rendered from OpenBao kv/stacks/matrix}"
+      MATRIX_OIDC_CLIENT_SECRET: "${MATRIX_OIDC_CLIENT_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
+      # LiveKit advertises this address to clients for media: the Pangolin VPS, because media arrives through
+      # Pangolin raw resources
+      LIVEKIT_NODE_IP: "203.0.113.10"
+    volumes:
+      # folder mount: git replaces files, single-file mounts would keep the old version
+      - ./render:/render:ro
+      - /srv/appdata/matrix/synapse:/out/synapse
+      # the same folder again at Synapse's own path: homeserver.yaml refers to /data/log.config and
+      # /data/signing.key, which --generate-keys checks
+      - /srv/appdata/matrix/synapse:/data
+      - /srv/appdata/matrix/livekit:/out/livekit
+      - /srv/appdata/matrix/web:/out/web
+
+  synapse:
+    image: matrixdotorg/synapse:v1.166.0
+    container_name: matrix-synapse
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      matrix-render:
+        condition: service_completed_successfully
+    environment:
+      SYNAPSE_CONFIG_PATH: /data/homeserver.yaml
+      UID: "991"
+      GID: "991"
+      TZ: Europe/Berlin
+    volumes:
+      # homeserver.yaml, log.config, signing.key (rendered), media_store
+      - /srv/appdata/matrix/synapse:/data
+    ports:
+      - "${MATRIX_PORT_8008}:8008"
+    # health check: the image's own (curl http://localhost:8008/health)
+
+  web:
+    # WizardChat (gitlab.com/wizardchat/wizardchat): Discord-style Matrix client, the same app as the desktop and
+    # mobile clients; reads config.json from its own address at start
+    image: registry.gitlab.com/wizardchat/wizardchat:v26.12.6@sha256:f43e051430d67b1343652fd82da82dc20b79562b87dee64febb94ebb5643e90d
+    container_name: matrix-web
+    restart: unless-stopped
+    depends_on:
+      matrix-render:
+        condition: service_completed_successfully
+    volumes:
+      # rendered config.json (written in place, so the file mount stays current)
+      - /srv/appdata/matrix/web/config.json:/usr/share/nginx/html/config.json:ro
+    ports:
+      - "${MATRIX_PORT_80}:80"
+
+  livekit:
+    image: livekit/livekit-server:v1.13.10
+    container_name: matrix-livekit
+    restart: unless-stopped
+    depends_on:
+      matrix-render:
+        condition: service_completed_successfully
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_KEY:?missing, rendered from OpenBao kv/stacks/matrix}: ${LIVEKIT_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
+    volumes:
+      - /srv/appdata/matrix/livekit:/etc/livekit:ro
+    ports:
+      # signalling (WebSocket) behind the internal Traefik: sfu.example.com
+      - "${MATRIX_PORT_7880}:7880"
+      # media, single-port mode. The same numbers are published on the Pangolin VPS (raw resources), because
+      # LiveKit tells clients its own port numbers.
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+
+  lk-jwt:
+    image: ghcr.io/element-hq/lk-jwt-service:0.10.0
+    container_name: matrix-lk-jwt
+    restart: unless-stopped
+    environment:
+      # standalone mode (legacy endpoints /sfu/get, /get_token), found by clients through .well-known rtc_foci. The application-service mode needs Synapse experimental features (MSC4502, MSC4512)
+      # not confirmed in a release yet.
+      LIVEKIT_URL: "wss://sfu.example.com"
+      LIVEKIT_KEY: "${LIVEKIT_KEY:?missing, rendered from OpenBao kv/stacks/matrix}"
+      LIVEKIT_SECRET: "${LIVEKIT_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
+      # only users of this homeserver may create call rooms; remote users can join calls they are invited to
+      LIVEKIT_FULL_ACCESS_HOMESERVERS: "matrix.example.com"
+    ports:
+      - "${MATRIX_PORT_8080}:8080"
