@@ -1,0 +1,108 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&display=swap');
+
+/* Home: patch panel. Verdigris for state, brass for labels and focus, slate rack behind. */
+:root {
+  --dn-rack: #161d24;
+  --dn-module: rgba(28, 36, 45, 0.92);
+  --dn-rail: rgba(194, 160, 97, 0.16);
+  --dn-brass: #c2a061;
+  --dn-verdigris: #5e9c8f;
+  --dn-text: #dfe5ea;
+  --dn-label: "Barlow Semi Condensed", "Inter", sans-serif;
+}
+
+/* the rack: faint 1U lines, nothing else */
+body, .mantine-AppShell-main {
+  background-color: var(--dn-rack) !important;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 43px, rgba(255, 255, 255, 0.025) 43px 44px) !important;
+}
+
+/* modules */
+.module {
+  background: var(--dn-module) !important;
+  border: 1px solid var(--dn-rail) !important;
+  box-shadow: none !important;
+}
+.module .mantine-Badge-root {
+  background: transparent !important;
+  border: 0 !important;
+  padding-left: 0.35rem !important;
+  height: auto !important;
+}
+.module .mantine-Badge-label {
+  text-transform: none !important;
+  font-family: var(--dn-label) !important;
+  font-weight: 600 !important;
+  font-size: 15px !important;
+  letter-spacing: 0.01em !important;
+  color: var(--dn-brass) !important;
+}
+
+/* tiles: icon left, name right, like a labelled port */
+.tile {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.tile:hover, .tile:focus-within {
+  border-color: var(--dn-brass) !important;
+  background: rgba(194, 160, 97, 0.06) !important;
+}
+.tile .app-flex-wrapper {
+  flex-direction: row-reverse !important;
+  justify-content: flex-end !important;
+  gap: 0.7rem !important;
+  padding: 0 1.4rem 0 0.6rem !important;
+}
+.tile .app-icon {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+}
+.tile .app-title {
+  --text-fz: 15px !important;
+  --text-lh: 1.15 !important;
+  font-family: var(--dn-label) !important;
+  font-weight: 500 !important;
+  color: var(--dn-text) !important;
+  text-align: left !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+}
+
+/* status: a small lamp centred on the port's right edge */
+.tile div[style*="position: absolute"] {
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%);
+}
+.tile div[style*="border-radius: 100%"] {
+  width: 7px !important;
+  height: 7px !important;
+}
+.tile div[style*="green-filled"] { background: var(--dn-verdigris) !important; box-shadow: 0 0 6px rgba(94, 156, 143, 0.55); }
+.tile div[style*="red-filled"] { background: #e0705a !important; box-shadow: 0 0 6px rgba(224, 112, 90, 0.6); }
+.tile div[style*="yellow-filled"], .tile div[style*="orange-filled"] { background: var(--dn-brass) !important; }
+
+/* header: part of the rack, not a separate bar */
+header, .mantine-AppShell-header {
+  background: var(--dn-rack) !important;
+  border-bottom: 1px solid var(--dn-rail) !important;
+}
+header a[href="/"] p, header a[href="/"] span, header .mantine-Title-root {
+  font-family: var(--dn-label) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+}
+
+/* one line per port, never wrap or scroll */
+.tile, .tile a, .tile .app-flex-wrapper { overflow: hidden !important; }
+.tile .app-flex-wrapper > .mantine-Stack-root { min-width: 0 !important; flex: 0 1 auto !important; }
+.tile .app-title {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}

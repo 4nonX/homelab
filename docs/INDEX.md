@@ -23,7 +23,7 @@
 | Document | Description |
 |---|---|
 | [media-stack.md](media-stack.md) | Arr suite + Emby notes |
-| [productivity-services.md](productivity-services.md) | Nextcloud, Immich, Paperless notes |
+| [productivity-services.md](productivity-services.md) | Files, notes, passwords, chat (Matrix), planning: what each stack is, sign-in, clients |
 | [nextcloud-update-guide.md](nextcloud-update-guide.md) | Post-update steps, failure diagnosis |
 
 Earlier designs and guides (the NixOS/ZimaOS-era platform, earlier Pangolin setups, HA and Terraform designs) are in

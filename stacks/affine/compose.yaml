@@ -1,0 +1,90 @@
+# affine - docs, whiteboard (pen input) and databases, local-first with sync to this server
+# based on the official self-host compose file (toeverything/AFFiNE .docker/selfhost/compose.yml, v0.27.3)
+# adapted: pinned images, data paths, host port, database password instead of trust auth, health check on the
+# server, sign-in through authentik (OIDC). AFFiNE reads OAuth providers only from config.json, so the migration
+# job renders it from render/config.json plus the client secret from .env (secrets in .env)
+name: affine
+services:
+  affine:
+    image: ghcr.io/toeverything/affine:0.27.3@sha256:d9d145f9f47b862d1fa96e2a887052b5762846237f75fbb077be990ef646e05c
+    container_name: affine_server
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      affine_migration:
+        condition: service_completed_successfully
+    environment:
+      REDIS_SERVER_HOST: redis
+      DATABASE_URL: "postgresql://affine:${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/affine}@postgres:5432/affine"
+      # full-text search needs a separate search service (manticoresearch) in this version; off like upstream
+      AFFINE_INDEXER_ENABLED: "false"
+      TZ: Europe/Berlin
+    volumes:
+      # uploaded files (images, attachments)
+      - /srv/appdata/affine/storage:/root/.affine/storage
+      # config.json (rendered, mode 600) and private.key (made by the migration job at the first start)
+      - /srv/appdata/affine/config:/root/.affine/config
+    ports:
+      - "${AFFINE_PORT}:3010"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    labels:
+      # restarted by komodo-render-watch when the migration job changed config.json (read only at start)
+      home.render-watch: "/srv/appdata/affine/config/config.json"
+
+  affine_migration:
+    # one-shot: renders config.json, creates private.key if missing, runs the database migrations, exits 0
+    image: ghcr.io/toeverything/affine:0.27.3@sha256:d9d145f9f47b862d1fa96e2a887052b5762846237f75fbb077be990ef646e05c
+    container_name: affine_migration_job
+    restart: "no"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "node /render/render-config.mjs /render/config.json /root/.affine/config/config.json && node ./scripts/self-host-predeploy.js"]
+    environment:
+      REDIS_SERVER_HOST: redis
+      DATABASE_URL: "postgresql://affine:${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/affine}@postgres:5432/affine"
+      AFFINE_INDEXER_ENABLED: "false"
+      AFFINE_OIDC_CLIENT_ID: "${AFFINE_OIDC_CLIENT_ID:?missing, rendered from OpenBao kv/stacks/affine}"
+      AFFINE_OIDC_CLIENT_SECRET: "${AFFINE_OIDC_CLIENT_SECRET:?missing, rendered from OpenBao kv/stacks/affine}"
+    volumes:
+      - /srv/appdata/affine/storage:/root/.affine/storage
+      - /srv/appdata/affine/config:/root/.affine/config
+      # folder mount: git replaces files, single-file mounts would keep the old version
+      - ./render:/render:ro
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    container_name: affine_redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+    container_name: affine_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: affine
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/affine}"
+      POSTGRES_DB: affine
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - /srv/appdata/affine/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "affine", "-d", "affine"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

@@ -1,13 +1,13 @@
 # Homelab Infrastructure
 
 [![Status](https://img.shields.io/badge/status-production-success?style=flat-square)](https://github.com/4nonX/homelab)
-[![Stacks](https://img.shields.io/badge/stacks-34-blue?style=flat-square)](stacks/)
-[![Containers](https://img.shields.io/badge/containers-87-blue?style=flat-square)](stacks/)
+[![Stacks](https://img.shields.io/badge/stacks-36-blue?style=flat-square)](stacks/)
+[![Containers](https://img.shields.io/badge/containers-96-blue?style=flat-square)](stacks/)
 [![Hypervisor](https://img.shields.io/badge/Proxmox_VE-9-E57000?style=flat-square&logo=proxmox)](https://www.proxmox.com)
 [![Storage](https://img.shields.io/badge/storage-ZFS-orange?style=flat-square)](docs/data-protection.md)
 [![GitOps](https://img.shields.io/badge/deploy-GitOps_(Komodo)-6E40C9?style=flat-square)](docs/gitops-pipeline.md)
 
-A self-hosted home infrastructure: 34 Docker Compose stacks (87 containers) on a single Proxmox VE host, deployed
+A self-hosted home infrastructure: 36 Docker Compose stacks (96 containers) on a single Proxmox VE host, deployed
 by GitOps from a git repository, secrets in OpenBao, public access through a Pangolin tunnel with zero
 port-forwarding.
 
@@ -39,11 +39,11 @@ VPS: Pangolin (Traefik + Gerbil), TLS, identity-aware access
   │   WireGuard tunnel, outbound from home; no open ports at home
   ▼
 Proxmox VE host  ─ ZFS pool "mainpool" (sanoid snapshots)
-  ├─ VM  docker     Docker + Komodo Periphery, all 34 stacks
+  ├─ VM  docker     Docker + Komodo Periphery, all 36 stacks
   │     ├─ newt                tunnel client (Pangolin site)
   │     ├─ traefik-internal    one router for LAN and internet, authentik forward-auth
   │     ├─ authentik           SSO for every app that supports OIDC
-  │     └─ 31 app stacks       media, documents, notes, photos, passwords, dev, dashboards
+  │     └─ 33 app stacks       media, documents, notes, photos, passwords, chat, dev, dashboards
   ├─ VM  komodo     Komodo Core: pulls the git repo, deploys changed stacks
   ├─ LXC bao        OpenBao: all stack secrets, auto-unseal via AWS KMS
   ├─ LXC samba      SMB shares on ZFS datasets, snapshots as "Previous Versions"
@@ -112,10 +112,11 @@ gated. Details: [docs/security.md](docs/security.md).
 | Media | [emby-arr](stacks/emby-arr/) (Emby, Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, qBittorrent behind Gluetun, FlareSolverr, Recyclarr, Maintainerr), [navidrome](stacks/navidrome/), [swingmusic](stacks/swingmusic/), [pinchflat](stacks/pinchflat/), [stremio](stacks/stremio/), [stremio-server](stacks/stremio-server/) |
 | Books | [boox](stacks/boox/) (Audiobookshelf, Grimmory, Bookkeep, ReadMeABook) |
 | Files, photos, office | [nextcloud](stacks/nextcloud/) (+ Talk HPB, office, whiteboard), [immich](stacks/immich/), [paperless-ngx](stacks/paperless-ngx/), [bentopdf](stacks/bentopdf/) |
-| Notes and knowledge | [trilium](stacks/trilium/), [joplin](stacks/joplin/), [memos](stacks/memos/), [bookstack](stacks/bookstack/), [linkwarden](stacks/linkwarden/) |
+| Notes and knowledge | [trilium](stacks/trilium/), [memos](stacks/memos/), [bookstack](stacks/bookstack/), [affine](stacks/affine/) (docs and whiteboards), [linkding](stacks/linkding/) (bookmarks) |
+| Chat and calls | [matrix](stacks/matrix/) (Synapse, WizardChat web client, LiveKit + lk-jwt-service for voice and video channels; every room end-to-end encrypted, call media through two Pangolin raw resources) |
 | Personal finance and planning | [sure](stacks/sure/), [wallos](stacks/wallos/), [calendar-ce](stacks/calendar-ce/) |
-| Development and own projects | [forgejo](stacks/forgejo/), [danvas](stacks/danvas/), [typehaus](stacks/typehaus/), [haven](stacks/haven/), [dan-portfolio](stacks/dan-portfolio/), [dplaneos-website2](stacks/dplaneos-website2/) |
-| Passwords | [psono](stacks/psono/) (password manager, own PostgreSQL, settings as variables with the secrets from OpenBao) |
+| Development and own projects | [forgejo](stacks/forgejo/), [danvas](stacks/danvas/), [typehaus](stacks/typehaus/), [dan-portfolio](stacks/dan-portfolio/), [dplaneos-website2](stacks/dplaneos-website2/), [interlinea](stacks/interlinea/) (CAT team server) |
+| Passwords | [psono](stacks/psono/) (password manager, own PostgreSQL, settings as variables with the secrets from OpenBao), [vaultwarden](stacks/vaultwarden/) (Bitwarden-compatible, signups closed) |
 | Operations | [homarr](stacks/homarr/) (dashboard), [dockpeek](stacks/dockpeek/) (container overview), [netbox](stacks/netbox/) (inventory), [searxng](stacks/searxng/) |
 
 Platform services outside Docker: Komodo Core, OpenBao, Samba, sanoid, the access LXC ([platform/](platform/)).
@@ -146,7 +147,7 @@ platform/
   komodo/               Komodo Core compose, script that sets the post-deploy hook on all stacks
   openbao/              config, ACL policies, daily Raft snapshot, nftables, round-trip check
   aws/                  CloudFormation: KMS key for auto-unseal + alert on every key use
-  proxmox/              host settings (thin-pool autoextend, subscription notice, graphical VM consoles),
+  proxmox/              host settings (thin-pool autoextend, web UI certificate, subscription notice, VM consoles),
                         sanoid snapshot policy, off-site backup (restic script, systemd units)
   access/               LXC with a second newt: setup script, egress firewall, sandboxed service
   github/               Renovate config, Renovate and Trivy workflows, PR scan script
@@ -167,7 +168,7 @@ The workflows under `platform/github/` are copies for reference; they are not ac
 | [GitOps pipeline](docs/gitops-pipeline.md) | Komodo, OpenBao rendering, Renovate, Trivy, health checks, adding a stack |
 | [Security](docs/security.md) | Each layer, and the decisions behind what is *not* locked down |
 | [Data protection](docs/data-protection.md) | Datasets, snapshot policy, off-site backup, what is not covered yet |
-| [Pangolin edge](infrastructure/networking/pangolin/README.md) | The VPS: components, traffic flow, hardening, backup, lessons |
+| [Pangolin edge](infrastructure/networking/pangolin/README.md) | The VPS: components, traffic flow, raw TCP/UDP resources, hardening, backup, lessons |
 | [Traefik](infrastructure/networking/traefik/README.md) | The two proxy layers and why there are two |
 | [CrowdSec](infrastructure/security/crowdsec/README.md) | Fail-open bouncer, CGNAT home allowlist, how it was rolled out |
 | [Nextcloud update guide](docs/nextcloud-update-guide.md) | Post-update steps, failure diagnosis |

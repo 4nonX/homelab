@@ -44,6 +44,8 @@ services:
       - 443:443
       - 443:443/udp # For http3 QUIC if desired
       - 80:80
+      - 7881:7881/tcp # raw resource: LiveKit media TCP (stacks/matrix), added 2026-12-05
+      - 7882:7882/udp # raw resource: LiveKit media UDP (stacks/matrix), added 2026-12-05
 
   traefik:
     image: docker.io/traefik:v3.7

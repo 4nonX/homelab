@@ -4,7 +4,7 @@ name: dan-portfolio
 services:
   webserver:
     # Floating minor tag: the danpage deploy workflow pulls it (weekly + on every deploy)
-    image: php:8.4-apache@sha256:884f64b47174de2c0e813270fe7b24a18605729fcebe201302d98c38805530d0
+    image: php:8.6-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff
     container_name: dan-portfolio
     restart: always
     security_opt:

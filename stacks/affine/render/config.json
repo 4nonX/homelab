@@ -1,0 +1,23 @@
+{
+  "$schema": "https://github.com/toeverything/affine/releases/latest/download/config.schema.json",
+  "server": {
+    "name": "AFFiNE",
+    "externalUrl": "https://affine.example.com"
+  },
+  "auth": {
+    "allowSignup": false,
+    "allowSignupForOauth": true
+  },
+  "flags": {
+    "allowGuestDemoWorkspace": false
+  },
+  "oauth": {
+    "providers.oidc": {
+      "issuer": "https://auth.example.com/application/o/affine/",
+      "allowPrivateNetwork": true,
+      "args": {
+        "scope": "openid profile email"
+      }
+    }
+  }
+}

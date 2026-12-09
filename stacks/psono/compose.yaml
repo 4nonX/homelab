@@ -54,7 +54,7 @@ x-settings: &settings
 
 services:
   postgres:
-    image: postgres:16@sha256:2d5c77ae9b0e0944ffb92f8d8fc2fa2edb215cb0976da8bac34df917af417e87
+    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
     container_name: psono-postgres
     restart: unless-stopped
     security_opt:
@@ -76,7 +76,7 @@ services:
       start_period: 30s
 
   psono:
-    image: psono/psono-combo:7.5.12-4.9.9-1.10.6@sha256:20b9ebcf0eb3f2ce6fcd837be022748ae979a59ab3d9a9f9b48d2f2a400d2ae1
+    image: psono/psono-combo:7.5.13-4.9.9-1.10.6@sha256:c0fb5310ea4e4bf8695aad2ff4c71ffaea56ef9a52f00871f706e77ea51bdfdf
     container_name: psono
     restart: unless-stopped
     security_opt:
@@ -126,7 +126,7 @@ services:
   # deletes expired login tokens once a day (upstream: a host cron job running "manage.py cleartoken");
   # first run an hour after each start, so it never races the migrations of a fresh deploy
   cleanup:
-    image: psono/psono-combo:7.5.12-4.9.9-1.10.6@sha256:20b9ebcf0eb3f2ce6fcd837be022748ae979a59ab3d9a9f9b48d2f2a400d2ae1
+    image: psono/psono-combo:7.5.13-4.9.9-1.10.6@sha256:c0fb5310ea4e4bf8695aad2ff4c71ffaea56ef9a52f00871f706e77ea51bdfdf
     container_name: psono-cleanup
     restart: unless-stopped
     init: true

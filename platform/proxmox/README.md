@@ -23,6 +23,23 @@ Check:
 Once the volume group's free space is used up, autoextend has nothing left to give: then add disk space or shrink the
 promises.
 
+## Web UI certificate (Let's Encrypt via ACME DNS-01)
+
+The web UI on port 8006 has a Let's Encrypt certificate for `pve.example.com` in addition to the self-signed one, so
+browsers that refuse self-signed certificates (for example an embedded app browser) can open
+https://pve.example.com:8006. The self-signed certificate (`pve-ssl.pem`, for `pve`, `pve.lan`, the LAN address)
+stays for the cluster tools.
+
+| Part | Setting |
+|---|---|
+| ACME account | Datacenter → ACME → Accounts: `default`, an admin address, Let's Encrypt V2 |
+| Challenge plugin | Datacenter → ACME → Challenge Plugins: `cloudflare` (Cloudflare Managed DNS), `CF_Token` + `CF_Account_ID` + `CF_Zone_ID`; the token is its own (`pve-acme`, Zone DNS Edit on `example.com` only), not the one Traefik uses |
+| Domain | node `pve` → System → Certificates → ACME: `pve.example.com`, type DNS, plugin `cloudflare` |
+| Name in the LAN | DNS rewrite `pve.example.com` → 192.0.2.16 (AdGuard). No public DNS record: the DNS challenge does not need one, and the public wildcard points to the VPS |
+
+Renewal is automatic (`pve-daily-update`, 30 days before expiry). Check: node → System → Certificates, file
+`pveproxy-ssl.pem`, or `openssl s_client -connect 192.0.2.16:8006 -servername pve.example.com </dev/null | openssl x509 -noout -issuer -enddate`.
+
 ## Subscription notice in the web UI
 
 [pve-nosub](pve-nosub) makes `checked_command` in the web UI's JavaScript run the action directly instead of showing
@@ -48,5 +65,12 @@ The fix, per VM:
    the default, so a failed boot would have fallen back by itself; only after a successful graphical login were the
    cloud kernel packages removed.
 
-Done on the Komodo VM; the Docker VM follows, with the [access LXC](../access/README.md) as the way in while it
-restarts.
+Done on both VMs (Komodo VM, then the Docker VM with the [access LXC](../access/README.md) as the way in while it
+restarted). Pitfalls on the way:
+
+- `grub-reboot` only works with `GRUB_DEFAULT=saved`. Set it for the test boot (`grub-set-default 0` keeps the cloud
+  kernel as the fallback), then back to `GRUB_DEFAULT=0` once the cloud kernels are gone.
+- `bochs` is not in the initramfs even with `MODULES=most` (that covers disk, filesystem and network drivers). It loads
+  from the root filesystem a moment later, which is enough for the console. What has to be in the initramfs is the
+  disk driver (`virtio_scsi` / `virtio_blk`): check with `lsinitramfs` before the test boot.
+- A cold start of the Docker VM with all stacks takes about 10 minutes.

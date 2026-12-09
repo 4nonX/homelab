@@ -3,7 +3,7 @@
 name: stremio
 services:
   stremio:
-    image: tsaridas/stremio-docker:v1.3.15@sha256:99959fb5b00bd4267d01824fa98d791f119ba04ca3d70fb84f8cb714168d566e
+    image: tsaridas/stremio-docker:v1.3.16@sha256:5276e9193e0dabda0e0a8317566a4b8e50937d7babb12eae571c1371b2b13a3e
     container_name: stremio
     restart: unless-stopped
     environment:
