@@ -65,5 +65,12 @@ The fix, per VM:
    the default, so a failed boot would have fallen back by itself; only after a successful graphical login were the
    cloud kernel packages removed.
 
-Done on the Komodo VM; the Docker VM follows, with the [access LXC](../access/README.md) as the way in while it
-restarts.
+Done on both VMs (Komodo VM, then the Docker VM with the [access LXC](../access/README.md) as the way in while it
+restarted). Pitfalls on the way:
+
+- `grub-reboot` only works with `GRUB_DEFAULT=saved`. Set it for the test boot (`grub-set-default 0` keeps the cloud
+  kernel as the fallback), then back to `GRUB_DEFAULT=0` once the cloud kernels are gone.
+- `bochs` is not in the initramfs even with `MODULES=most` (that covers disk, filesystem and network drivers). It loads
+  from the root filesystem a moment later, which is enough for the console. What has to be in the initramfs is the
+  disk driver (`virtio_scsi` / `virtio_blk`): check with `lsinitramfs` before the test boot.
+- A cold start of the Docker VM with all stacks takes about 10 minutes.

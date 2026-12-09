@@ -3,7 +3,7 @@
 name: newt
 services:
   newt:
-    image: fosrl/newt:1.20.1@sha256:03561e3f3d10b94ee7839318ae46e5acf8b4431550ea1d0e15666ab60caa2e43
+    image: fosrl/newt:1.22.1@sha256:477f1929fc9e2c7180e776d16b0c6b69a6603e5fadf07035ff09e9fa69680a06
     container_name: newt
     restart: always
     environment:

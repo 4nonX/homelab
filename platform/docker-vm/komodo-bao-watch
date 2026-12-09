@@ -2,12 +2,16 @@
 # komodo-bao-watch: redeploy stacks whose secrets in OpenBao differ from the .env in Komodo's clone.
 # Run by komodo-bao-watch.timer. Komodo service user bao-watch (Execute on stacks), API key in
 # /etc/komodo/bao-watch.env (root 600): KOMODO_URL, KOMODO_API_KEY, KOMODO_API_SECRET.
+# Installed copy: /usr/local/sbin/komodo-bao-watch; after a change here, on VM docker:
+#   install -m 755 /srv/local/komodo/repos/gitops/platform/docker-vm/komodo-bao-watch /usr/local/sbin/
 set -u
 . /etc/komodo/bao-watch.env
 C=/srv/local/komodo/repos/gitops/stacks
 rc_all=0
 for d in "$C"/*/; do
   s=$(basename "$d"); [ -f "$d/.env" ] || continue      # only stacks Komodo renders from OpenBao
+  # a stack removed from git leaves its untracked .env behind in the clone; nothing to redeploy there
+  [ -f "$d/compose.yaml" ] || continue
   bao-render-env --check --out "$C" "$s" >/dev/null 2>&1; rc=$?
   case $rc in
     0)  ;;
