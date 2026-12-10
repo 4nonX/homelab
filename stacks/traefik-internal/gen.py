@@ -21,6 +21,14 @@ APPS = [
     ("nextcloud", 8080, "open"),
     ("sonarr", 8989, "auth-api"),
     ("dockpeek", 3420, "auth"),
+    ("matrix", 8290, "open"),
+    ("account", 8295, "open"),
+]
+
+# extra routers on a host that is already in APPS: name, rule, service, priority (higher wins over the host's own router)
+PATHS = [
+    # Matrix Authentication Service compatibility layer: clients without OAuth 2.0 sign in, out and refresh at MAS
+    ("matrix-mas-compat", f"Host(`matrix.{DOMAIN}`) && PathRegexp(`^/_matrix/client/[^/]+/(login|logout|refresh)`)", "account", 600),
 ]
 
 d = DOMAIN.replace(".", r"\.")
@@ -38,6 +46,8 @@ for h, p, m in APPS:
     if m == "auth-api":
         o += [f"    {h}-api:", f"      rule: Host(`{h}.{DOMAIN}`) && PathPrefix(`/api`)", "      entryPoints: [websecure]",
               f"      service: {h}", "      priority: 500"]
+for name, rule, svc, prio in PATHS:
+    o += [f"    {name}:", f"      rule: {rule}", "      entryPoints: [websecure]", f"      service: {svc}", f"      priority: {prio}"]
 o.append("  services:")
 for h, p, m in APPS:
     o += [f"    {h}:", "      loadBalancer:", "        passHostHeader: true", "        servers:", f"          - url: http://{HOST}:{p}"]

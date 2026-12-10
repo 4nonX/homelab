@@ -113,7 +113,7 @@ gated. Details: [docs/security.md](docs/security.md).
 | Books | [boox](stacks/boox/) (Audiobookshelf, Grimmory, Bookkeep, ReadMeABook) |
 | Files, photos, office | [nextcloud](stacks/nextcloud/) (+ Talk HPB, office, whiteboard), [immich](stacks/immich/), [paperless-ngx](stacks/paperless-ngx/), [bentopdf](stacks/bentopdf/) |
 | Notes and knowledge | [trilium](stacks/trilium/), [memos](stacks/memos/), [bookstack](stacks/bookstack/), [affine](stacks/affine/) (docs and whiteboards), [linkding](stacks/linkding/) (bookmarks) |
-| Chat and calls | [matrix](stacks/matrix/) (Synapse, WizardChat web client, LiveKit + lk-jwt-service for voice and video channels; every room end-to-end encrypted, call media through two Pangolin raw resources) |
+| Chat and calls | [matrix](stacks/matrix/) (Synapse with the Matrix Authentication Service, WizardChat and Element web clients, LiveKit + lk-jwt-service for voice and video channels; every room end-to-end encrypted, call media through two Pangolin raw resources) |
 | Personal finance and planning | [sure](stacks/sure/), [wallos](stacks/wallos/), [calendar-ce](stacks/calendar-ce/) |
 | Development and own projects | [forgejo](stacks/forgejo/), [danvas](stacks/danvas/), [typehaus](stacks/typehaus/), [dan-portfolio](stacks/dan-portfolio/), [dplaneos-website2](stacks/dplaneos-website2/), [interlinea](stacks/interlinea/) (CAT team server) |
 | Passwords | [psono](stacks/psono/) (password manager, own PostgreSQL, settings as variables with the secrets from OpenBao), [vaultwarden](stacks/vaultwarden/) (Bitwarden-compatible, signups closed) |

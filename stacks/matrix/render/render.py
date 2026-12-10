@@ -2,14 +2,15 @@
 
 Every <template dir>/<part>/<name>.tmpl becomes <output dir>/<part>/<name>, with ${VAR} replaced by the environment
 variable VAR. A missing or empty variable is an error, so a half-rendered file never reaches a service. Files are
-written in place (same inode), so single-file mounts of the output stay current. homeserver.yaml holds secrets: 600, the rest 644.
+written in place (same inode), so single-file mounts of the output stay current. homeserver.yaml and mas.yaml hold
+secrets: 600, the rest 644.
 """
 import os
 import re
 import sys
 from pathlib import Path
 
-SECRET_FILES = {"homeserver.yaml"}
+SECRET_FILES = {"homeserver.yaml", "mas.yaml"}
 TOKEN = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
 
 

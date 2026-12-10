@@ -1,8 +1,10 @@
-# matrix - Matrix homeserver (Synapse) with web client (WizardChat) and group calls (LiveKit + lk-jwt-service, MatrixRTC)
-# based on the official images and docs: Synapse docker/README.md, Element Call docs/self-hosting.md,
-# lk-jwt-service README (0.10.0), LiveKit config-sample.yaml, WizardChat self-hosting docs (wizardchat.org/help)
+# matrix - Matrix homeserver (Synapse) with accounts and sign-in in the Matrix Authentication Service (MAS), web clients
+# (WizardChat, Element Web) and group calls (LiveKit + lk-jwt-service, MatrixRTC)
+# based on the official images and docs: Synapse docker/README.md, MAS docs/setup (v1.31.0), Element Web docs/install.md,
+# Element Call docs/self-hosting.md, lk-jwt-service README (0.10.0), LiveKit config-sample.yaml, WizardChat
+# self-hosting docs (wizardchat.org/help)
 # adapted: pinned images, data paths, host ports, config files rendered by a one-shot job from render/ plus the
-# secrets in .env, sign-in through authentik (OIDC) with a local administrator as fallback, LiveKit in single-port
+# secrets in .env, accounts and sign-in in MAS (authentik upstream, local passwords, invite tokens), LiveKit in single-port
 # mode behind Pangolin raw resources (secrets in .env)
 name: matrix
 services:
@@ -28,21 +30,42 @@ services:
       retries: 5
       start_period: 30s
 
+  mas-db-init:
+    # one-shot: creates MAS's database "mas" in the same PostgreSQL if it does not exist yet (MAS needs its own,
+    # empty database; it never shares Synapse's), exits 0. Runs on every deploy.
+    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
+    container_name: matrix-mas-db-init
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: synapse
+      PGPASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/matrix}"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        psql -d synapse -tAc "select 1 from pg_database where datname = 'mas'" | grep -q 1 ||
+        createdb --maintenance-db=synapse -O synapse -E UTF8 -T template0 mas
+
   matrix-render:
-    # one-shot: renders homeserver.yaml, log.config, livekit.yaml and the web client's config.json from render/ plus .env,
-    # creates the signing key if it is missing, exits 0. Runs on every deploy.
-    image: matrixdotorg/synapse:v1.166.0
+    # one-shot: renders homeserver.yaml, log.config, livekit.yaml, mas.yaml and the web clients' config.json from
+    # render/ plus .env, creates Synapse's signing key and MAS's secrets (render/mas_secrets.py) if they are missing,
+    # exits 0. Runs on every deploy.
+    image: matrixdotorg/synapse:v1.167.0
     container_name: matrix-render
     restart: "no"
     entrypoint: ["sh", "-c"]
     command:
       - >-
         python3 /render/render.py /render /out &&
+        python3 /render/mas_secrets.py /out/mas /out/synapse &&
         python3 -m synapse.app.homeserver --config-path /data/homeserver.yaml --generate-keys &&
-        chown -R 991:991 /data
+        chown -R 991:991 /data &&
+        chown -R 65532:65532 /out/mas
     environment:
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/matrix}"
-      SYNAPSE_REGISTRATION_SHARED_SECRET: "${SYNAPSE_REGISTRATION_SHARED_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
       SYNAPSE_MACAROON_SECRET_KEY: "${SYNAPSE_MACAROON_SECRET_KEY:?missing, rendered from OpenBao kv/stacks/matrix}"
       SYNAPSE_FORM_SECRET: "${SYNAPSE_FORM_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
       MATRIX_OIDC_CLIENT_ID: "${MATRIX_OIDC_CLIENT_ID:?missing, rendered from OpenBao kv/stacks/matrix}"
@@ -59,9 +82,11 @@ services:
       - /srv/appdata/matrix/synapse:/data
       - /srv/appdata/matrix/livekit:/out/livekit
       - /srv/appdata/matrix/web:/out/web
+      - /srv/appdata/matrix/mas:/out/mas
+      - /srv/appdata/matrix/element:/out/element
 
   synapse:
-    image: matrixdotorg/synapse:v1.166.0
+    image: matrixdotorg/synapse:v1.167.0
     container_name: matrix-synapse
     restart: unless-stopped
     depends_on:
@@ -69,6 +94,9 @@ services:
         condition: service_healthy
       matrix-render:
         condition: service_completed_successfully
+      # accounts and access tokens live in MAS (matrix_authentication_service in homeserver.yaml)
+      mas:
+        condition: service_started
     environment:
       SYNAPSE_CONFIG_PATH: /data/homeserver.yaml
       UID: "991"
@@ -82,12 +110,52 @@ services:
     # health check: the image's own (curl http://localhost:8008/health)
     labels:
       # restarted by komodo-render-watch when matrix-render changed these files (Synapse reads them only at start)
-      home.render-watch: "/srv/appdata/matrix/synapse/homeserver.yaml /srv/appdata/matrix/synapse/log.config"
+      home.render-watch: "/srv/appdata/matrix/synapse/homeserver.yaml /srv/appdata/matrix/synapse/log.config /srv/appdata/matrix/synapse/mas_secret"
+
+  mas:
+    # Matrix Authentication Service: accounts, sign-in (password and authentik), sessions, invite tokens, the
+    # compatibility layer for clients without OAuth 2.0 (/_matrix/client/*/login, logout, refresh; routes in
+    # stacks/traefik-internal/gen.py). Distroless image, runs as 65532; no shell, so no Docker health check.
+    image: ghcr.io/element-hq/matrix-authentication-service:1.31.0@sha256:6010a05083a0a05458acbd534a55d040e73a3ea181a2c2f0b1c1abc7a2c37469
+    container_name: matrix-mas
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mas-db-init:
+        condition: service_completed_successfully
+      matrix-render:
+        condition: service_completed_successfully
+    command: ["server", "--config", "/mas/mas.yaml"]
+    volumes:
+      # mas.yaml (rendered), encryption, matrix-secret, keys/ (render/mas_secrets.py)
+      - /srv/appdata/matrix/mas:/mas:ro
+    ports:
+      - "${MATRIX_MAS_PORT}:8080"
+    labels:
+      # restarted by komodo-render-watch when matrix-render changed mas.yaml (read only at start)
+      home.render-watch: "/srv/appdata/matrix/mas/mas.yaml"
+
+  element:
+    # Element Web: the reference Matrix client, signs in through MAS (OAuth 2.0); config.json rendered
+    image: docker.io/vectorim/element-web:v1.12.36@sha256:8812792403c7b9f94c0cd433bd2eb8dd9f1eb8a7908261aece71c1d5e2540561
+    container_name: matrix-element
+    restart: unless-stopped
+    depends_on:
+      matrix-render:
+        condition: service_completed_successfully
+    environment:
+      # nginx-unprivileged: listen on a port above 1024
+      ELEMENT_WEB_PORT: "8080"
+    volumes:
+      - /srv/appdata/matrix/element/config.json:/app/config.json:ro
+    ports:
+      - "${MATRIX_ELEMENT_PORT}:8080"
 
   web:
     # WizardChat (gitlab.com/wizardchat/wizardchat): Discord-style Matrix client, the same app as the desktop and
     # mobile clients; reads config.json from its own address at start
-    image: registry.gitlab.com/wizardchat/wizardchat:v26.12.6@sha256:f43e051430d67b1343652fd82da82dc20b79562b87dee64febb94ebb5643e90d
+    image: registry.gitlab.com/wizardchat/wizardchat:v26.12.7@sha256:696cd33efd80478e05891eea4f4a787a9b7c336f1500166f8104502268b3485e
     container_name: matrix-web
     restart: unless-stopped
     depends_on:
@@ -100,7 +168,7 @@ services:
       - "${MATRIX_PORT_80}:80"
 
   livekit:
-    image: livekit/livekit-server:v1.13.10
+    image: livekit/livekit-server:v1.13.11
     container_name: matrix-livekit
     restart: unless-stopped
     depends_on:
