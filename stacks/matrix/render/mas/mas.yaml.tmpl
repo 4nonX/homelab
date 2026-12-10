@@ -1,0 +1,105 @@
+# Rendered by matrix-render from stacks/matrix/render/mas/mas.yaml.tmpl. Edit the template in git.
+# Matrix Authentication Service (MAS): accounts, sign-in (password, authentik), sessions, invite tokens.
+# Reference: element-hq/matrix-authentication-service docs/reference/configuration.md (v1.31.0)
+http:
+  public_base: "https://account.example.com/"
+  # default trusted_proxies (private ranges) cover the internal Traefik and the Docker bridge
+  listeners:
+    - name: web
+      resources:
+        - name: discovery
+        - name: human
+        - name: oauth
+        - name: compat
+        - name: graphql
+        # assets from the image (/usr/local/share/mas-cli/assets/)
+        - name: assets
+      binds:
+        - address: "[::]:8080"
+    # health only, not published
+    - name: internal
+      resources:
+        - name: health
+      binds:
+        - address: "[::]:8081"
+
+database:
+  host: postgres
+  port: 5432
+  username: synapse
+  password: "${POSTGRES_PASSWORD}"
+  database: mas
+  ssl_mode: disable
+
+matrix:
+  kind: synapse
+  homeserver: "matrix.example.com"
+  endpoint: "http://synapse:8008"
+  # generated once by render/mas_secrets.py, the same value as Synapse's matrix_authentication_service secret
+  secret_file: /mas/matrix-secret
+
+secrets:
+  # generated once by render/mas_secrets.py; never change: it encrypts cookies and fields in the database
+  encryption_file: /mas/encryption
+  # RSA signing key, generated once by render/mas_secrets.py
+  keys_dir: /mas/keys
+
+passwords:
+  enabled: true
+  # zxcvbn estimate, 3 of 4 ("safely unguessable"); MAS has no plain length rule
+  minimum_complexity: 3
+  schemes:
+    # version 1: bcrypt, for password hashes imported from Synapse (syn2mas); Synapse normalises with NFKC
+    - version: 1
+      algorithm: bcrypt
+      unicode_normalization: true
+    # version 2: argon2id for new passwords; imported hashes are upgraded at the next sign-in
+    - version: 2
+      algorithm: argon2id
+
+account:
+  # invite-only self-registration: a valid registration token (invite.sh) is required, no email address
+  password_registration_enabled: true
+  password_registration_token_required: true
+  password_registration_email_required: false
+  # no mail delivery from MAS (email.transport blackhole), so no reset by mail
+  password_recovery_enabled: false
+  login_with_email_allowed: false
+
+email:
+  from: '"Matrix" <noreply@example.com>'
+  reply_to: '"Matrix" <noreply@example.com>'
+  transport: blackhole
+
+branding:
+  service_name: "Matrix"
+
+upstream_oauth2:
+  providers:
+    # the existing authentik provider "matrix" (same client as Synapse used before); redirect address
+    # https://account.example.com/upstream/callback/01M9GZSCK0HFN9HJA237JBEHFY added in authentik
+    - id: 01M9GZSCK0HFN9HJA237JBEHFY
+      # Synapse's oidc_providers idp_id "authentik" -> "oidc-authentik": lets syn2mas carry the existing links over
+      synapse_idp_id: oidc-authentik
+      issuer: "https://auth.example.com/application/o/matrix/"
+      human_name: authentik
+      client_id: "${MATRIX_OIDC_CLIENT_ID}"
+      client_secret: "${MATRIX_OIDC_CLIENT_SECRET}"
+      token_endpoint_auth_method: client_secret_basic
+      scope: "openid profile email"
+      # people with an authentik account need no invite
+      registration_token_required: false
+      claims_imports:
+        # no confirmation screen: every attribute below is force or require
+        skip_confirmation: true
+        localpart:
+          action: require
+          template: "{{ user.preferred_username | lower }}"
+          # an authentik sign-in never takes over an account it did not create (Synapse: allow_existing_users false)
+          on_conflict: fail
+        displayname:
+          action: force
+          template: "{{ user.name }}"
+        email:
+          action: force
+          template: "{{ user.email }}"

@@ -52,10 +52,13 @@ desktop, mobile and web clients.
 
 | Container | Role |
 |---|---|
-| `postgres` | PostgreSQL 16 for Synapse |
-| `matrix-render` | one-shot job: renders `homeserver.yaml`, `livekit.yaml` and the web client's `config.json` from [render/](../stacks/matrix/render/) and the secrets in `.env`, generates the signing key once |
-| `synapse` | homeserver (`matrix.example.com`): client API, federation over 443 (`.well-known`), sign-in through authentik with one local fallback administrator, self-registration only with an invite token |
+| `postgres` | PostgreSQL 16: database `synapse` and database `mas` |
+| `mas-db-init` | one-shot job: creates the database `mas` if it is missing |
+| `matrix-render` | one-shot job: renders `homeserver.yaml`, `livekit.yaml`, `mas.yaml` and the web clients' `config.json` from [render/](../stacks/matrix/render/) and the secrets in `.env`, generates Synapse's signing key and MAS's own secrets once ([mas_secrets.py](../stacks/matrix/render/mas_secrets.py)) |
+| `synapse` | homeserver (`matrix.example.com`): client API, federation over 443 (`.well-known`); accounts and sign-in delegated to MAS |
+| `mas` | Matrix Authentication Service (`account.example.com`): sign-in page, local passwords, authentik as upstream provider, sessions, invite tokens, and the compatibility layer for clients without OAuth 2.0 |
 | `web` | WizardChat web client (`chat.example.com`), a Discord-like Matrix client; its desktop and mobile apps use the same homeserver |
+| `element` | Element Web (`element.example.com`), the reference client; Element X on phones signs in through MAS as well |
 | `livekit` | SFU for calls (MatrixRTC); signalling through the internal Traefik (`sfu.example.com`), media on 7881/tcp and 7882/udp |
 | `lk-jwt` | lk-jwt-service (`rtc.example.com`): turns a Matrix OpenID token into a LiveKit token, only for users of this homeserver |
 
@@ -65,18 +68,25 @@ desktop, mobile and web clients.
 - **Call media without open ports at home:** LiveKit runs in single-port mode and advertises the Pangolin VPS as its
   address; two Pangolin raw resources forward 7881/tcp and 7882/udp through the tunnel
   ([Pangolin edge](../infrastructure/networking/pangolin/README.md#raw-tcpudp-resources-call-media-of-the-matrix-stack)).
-- **Invites without authentik accounts:** registration is on but needs a registration token
+- **One sign-in service for every client:** Synapse delegates accounts to MAS (`matrix_authentication_service`).
+  OAuth 2.0 clients (Element X, Element Web) open MAS's page, which offers the local password and authentik; older
+  clients (WizardChat) keep their password and SSO login through MAS's compatibility layer, because the internal
+  Traefik sends `/_matrix/client/*/login`, `logout` and `refresh` to MAS
+  ([gen.py](../stacks/traefik-internal/gen.py), `PATHS`). Existing accounts were imported with `mas-cli syn2mas`
+  (passwords, authentik links, devices).
+- **Invites without authentik accounts:** self-registration on MAS needs a registration token
   ([invite.sh](../stacks/matrix/invite.sh) creates, lists and revokes them, with a number of uses and an expiry).
-  Invited accounts are Matrix only (password login, at least 12 characters) and get no access to any other app.
-  `allow_existing_users` is off, so an authentik sign-in never lands in a self-registered account of the same name.
+  Invited accounts are Matrix only (password, zxcvbn score at least 3 of 4) and get no access to any other app. An
+  authentik sign-in never takes over an account it did not create (`on_conflict: fail`).
 - **Phone notifications** go through each app's push gateway (WizardChat: its own gateway to Google or Apple; the
   F-Droid build uses UnifiedPush with a distributor app such as ntfy). `push.include_content: false`, so only room
   ID, event ID and unread count leave the server; the app fetches and decrypts the message itself. Sideloaded iOS
   builds get no push (re-signed bundle ID).
 - **Rendered config reaches the running services:** Synapse and LiveKit read their files only at start;
   [komodo-render-watch](../platform/docker-vm/komodo-render-watch) restarts them after a deploy that changed them.
-- **Keep `signing.key`:** it is the server's federation identity and lives next to the database in
-  `/srv/appdata/matrix/synapse`; everything else in that folder is rendered on every deploy.
+- **Keep `signing.key` and MAS's secrets:** `signing.key` is the server's federation identity
+  (`/srv/appdata/matrix/synapse`); `/srv/appdata/matrix/mas/encryption` encrypts fields in MAS's database. Both are
+  created once and never overwritten; everything else in those folders is rendered on every deploy.
 - Log redaction ([komodo-redact.py](../platform/docker-vm/komodo-redact.py)) masks the values of `*KEY*` variables, so
   `LIVEKIT_KEY` must not be a word that appears elsewhere in the logs (a key called `matrix` would mask every mention
   of the stack).
