@@ -67,6 +67,14 @@ presence:
 experimental_features:
   msc3266_enabled: true
   msc4222_enabled: true
+  # sign in with a QR code (a signed-in app shows a code, the new device scans it; the new device gets its session
+  # from MAS through the device code grant and is verified in the same step). Synapse hosts the rendezvous channel
+  # that the two devices exchange end-to-end encrypted messages through. Both protocol versions: MSC4108 (2024,
+  # older Element X and Element Web) and MSC4388 (current). Needs matrix_authentication_service (Synapse refuses
+  # otherwise). "open": either device may open the channel, as the newer apps start it from the new device too;
+  # rate limited and capped by Synapse, and the channel only carries ciphertext.
+  msc4108_enabled: true
+  msc4388_mode: open
 max_event_delay_duration: 24h
 rc_message:
   per_second: 0.5
