@@ -50,6 +50,63 @@ for the time of the signup. Mail (verification, new-device notices) goes out thr
 [matrix](../stacks/matrix/) replaces Discord: text channels, live voice and video channels with screen sharing,
 desktop, mobile and web clients.
 
+```mermaid
+flowchart LR
+  subgraph clients["Clients"]
+    EX["Element X (phone)"]
+    EW["Element Web / Desktop"]
+    WC["WizardChat (web, desktop, phone)"]
+    ADM["Browser: Element Admin"]
+  end
+
+  subgraph vps["Pangolin VPS (public entry, no open ports at home)"]
+    PG["Pangolin + Traefik<br/>HTTPS resources"]
+    RAW["raw resources<br/>7881/tcp, 7882/udp"]
+  end
+
+  subgraph home["VM docker (behind CGNAT, reached through newt)"]
+    TR["internal Traefik :443"]
+    AK["authentik<br/>forward auth + OIDC"]
+    subgraph stack["stack matrix"]
+      SYN["Synapse<br/>matrix.example.com"]
+      MAS["MAS<br/>account.example.com"]
+      WEB["WizardChat web<br/>chat.example.com"]
+      ELW["Element Web<br/>element.example.com"]
+      EAD["Element Admin<br/>matrix-admin.example.com"]
+      JWT["lk-jwt-service<br/>rtc.example.com"]
+      LK["LiveKit SFU<br/>sfu.example.com"]
+      PGDB[("PostgreSQL<br/>DBs synapse, mas")]
+      RND["matrix-render (one-shot)<br/>configs + MAS secrets"]
+    end
+  end
+
+  BAO["OpenBao kv/stacks/matrix"]
+  STW["Stalwart (mail VM)<br/>mail.example.com:587"]
+  PUSH["push gateways<br/>(app vendors)"]
+
+  clients -->|HTTPS| PG
+  clients -->|call media| RAW
+  PG -->|newt tunnel| TR
+  RAW -->|newt tunnel| LK
+  TR -->|"client API, federation"| SYN
+  TR -->|"sign-in pages, OAuth 2.0, admin API<br/>+ login, logout, refresh of older clients"| MAS
+  TR --> WEB
+  TR --> ELW
+  TR -->|"after authentik check"| EAD
+  TR --> JWT
+  TR --> LK
+  TR -.->|forward auth| AK
+  SYN <-->|"token introspection, provisioning<br/>(shared secret)"| MAS
+  MAS -->|"upstream sign-in (OIDC)"| AK
+  MAS -->|"codes, password reset (SMTP)"| STW
+  SYN --> PGDB
+  MAS --> PGDB
+  JWT -->|"LiveKit tokens"| LK
+  SYN -->|"push notifications"| PUSH
+  BAO -.->|".env via komodo-predeploy"| RND
+  RND -.->|"homeserver.yaml, mas.yaml,<br/>livekit.yaml, config.json"| stack
+```
+
 | Container | Role |
 |---|---|
 | `postgres` | PostgreSQL 16: database `synapse` and database `mas` |
@@ -59,6 +116,7 @@ desktop, mobile and web clients.
 | `mas` | Matrix Authentication Service (`account.example.com`): sign-in page, local passwords, authentik as upstream provider, sessions, invite tokens, and the compatibility layer for clients without OAuth 2.0 |
 | `web` | WizardChat web client (`chat.example.com`), a Discord-like Matrix client; its desktop and mobile apps use the same homeserver |
 | `element` | Element Web (`element.example.com`), the reference client; Element X on phones signs in through MAS as well |
+| `admin` | Element Admin (`matrix-admin.example.com`, behind the forward-auth proxy): web admin panel for invite tokens, users and rooms; signs in at MAS with the `urn:mas:admin` and `urn:synapse:admin:*` scopes |
 | `livekit` | SFU for calls (MatrixRTC); signalling through the internal Traefik (`sfu.example.com`), media on 7881/tcp and 7882/udp |
 | `lk-jwt` | lk-jwt-service (`rtc.example.com`): turns a Matrix OpenID token into a LiveKit token, only for users of this homeserver |
 
@@ -74,10 +132,18 @@ desktop, mobile and web clients.
   Traefik sends `/_matrix/client/*/login`, `logout` and `refresh` to MAS
   ([gen.py](../stacks/traefik-internal/gen.py), `PATHS`). Existing accounts were imported with `mas-cli syn2mas`
   (passwords, authentik links, devices).
-- **Invites without authentik accounts:** self-registration on MAS needs a registration token
-  ([invite.sh](../stacks/matrix/invite.sh) creates, lists and revokes them, with a number of uses and an expiry).
-  Invited accounts are Matrix only (password, zxcvbn score at least 3 of 4) and get no access to any other app. An
+- **Invites without authentik accounts:** self-registration on MAS needs a registration token, created, listed and
+  revoked in Element Admin or with [invite.sh](../stacks/matrix/invite.sh) (number of uses, expiry). The invited
+  person chooses "Create account" in Element X or Element Web, which opens MAS. Invited accounts are Matrix only
+  (password, zxcvbn score at least 3 of 4, an email address confirmed with a code) and get no access to any other
+  app. An
   authentik sign-in never takes over an account it did not create (`on_conflict: fail`).
+- **Mail from MAS** through the mail server's submission port (STARTTLS, send-only app password in `.env`):
+  confirmation codes at registration and password reset, so people recover their account without an admin.
+- **Calls are found two ways:** `matrix_rtc.transports` (Synapse's `/_matrix/client/v1/rtc/transports`, which
+  current Element X and Element Call ask first; empty means `MISSING_MATRIX_RTC_TRANSPORT`) and the older
+  `.well-known` `rtc_foci` for other clients. **Sign in with a QR code** needs Synapse's rendezvous endpoints
+  (`msc4108_enabled`, `msc4388_mode`), which only work with MAS.
 - **Phone notifications** go through each app's push gateway (WizardChat: its own gateway to Google or Apple; the
   F-Droid build uses UnifiedPush with a distributor app such as ntfy). `push.include_content: false`, so only room
   ID, event ID and unread count leave the server; the app fetches and decrypts the message itself. Sideloaded iOS

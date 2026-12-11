@@ -29,8 +29,11 @@ case "${1:-}" in
     (( days <= 365 )) || { echo "at most 365 days" >&2; exit 2; }
     # 24 characters from 18 random bytes, letters and digits only: easy to copy, nothing to escape
     token="$(head -c 18 /dev/urandom | base64 | tr '+/' 'kq')"
-    docker exec matrix-mas mas-cli manage issue-user-registration-token --config /mas/mas.yaml \
-      --token "$token" --usage-limit "$uses" --expires-in $(( days * 86400 )) >/dev/null
+    # mas-cli logs to the terminal; show its output only when it fails
+    if ! out="$(docker exec matrix-mas mas-cli manage issue-user-registration-token --config /mas/mas.yaml \
+                --token "$token" --usage-limit "$uses" --expires-in $(( days * 86400 )) 2>&1)"; then
+      printf '%s\n' "$out" >&2; exit 1
+    fi
     # confirm from the table that MAS stored it
     stored="$("${DB[@]}" -t -A -c "select to_char(expires_at at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI')
                                    from user_registration_tokens where token = '${token}';")"
