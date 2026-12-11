@@ -14,6 +14,9 @@ http:
         - name: graphql
         # assets from the image (/usr/local/share/mas-cli/assets/)
         - name: assets
+        # admin API (/api/admin/v1): only for sessions with the urn:mas:admin scope, which only accounts with
+        # can_request_admin get; used by Element Admin (matrix-admin.example.com) for invite tokens and users
+        - name: adminapi
       binds:
         - address: "[::]:8080"
     # health only, not published
@@ -58,18 +61,25 @@ passwords:
       algorithm: argon2id
 
 account:
-  # invite-only self-registration: a valid registration token (invite.sh) is required, no email address
+  # invite-only self-registration: a valid registration token is required (Element Admin or invite.sh), and a
+  # confirmed email address (code by mail), so everyone can reset a forgotten password themselves
   password_registration_enabled: true
   password_registration_token_required: true
-  password_registration_email_required: false
-  # no mail delivery from MAS (email.transport blackhole), so no reset by mail
-  password_recovery_enabled: false
+  password_registration_email_required: true
+  password_recovery_enabled: true
   login_with_email_allowed: false
 
+# mail (confirmation codes, password reset, new-sign-in notices) through Stalwart, like Vaultwarden: LAN submission
+# listener mail.example.com:587 (AdGuard rewrite to the mail VM), app password "matrix" of user@example.com, send only
 email:
-  from: '"Matrix" <noreply@example.com>'
-  reply_to: '"Matrix" <noreply@example.com>'
-  transport: blackhole
+  from: '"Matrix" <user@example.com>'
+  reply_to: '"Matrix" <user@example.com>'
+  transport: smtp
+  mode: starttls
+  hostname: mail.example.com
+  port: 587
+  username: user@example.com
+  password: "${MAS_SMTP_PASSWORD}"
 
 branding:
   service_name: "Matrix"

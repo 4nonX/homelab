@@ -70,6 +70,7 @@ services:
       SYNAPSE_FORM_SECRET: "${SYNAPSE_FORM_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
       MATRIX_OIDC_CLIENT_ID: "${MATRIX_OIDC_CLIENT_ID:?missing, rendered from OpenBao kv/stacks/matrix}"
       MATRIX_OIDC_CLIENT_SECRET: "${MATRIX_OIDC_CLIENT_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
+      MAS_SMTP_PASSWORD: "${MAS_SMTP_PASSWORD:?missing, rendered from OpenBao kv/stacks/matrix}"
       # LiveKit advertises this address to clients for media: the Pangolin VPS, because media arrives through
       # Pangolin raw resources
       LIVEKIT_NODE_IP: "203.0.113.10"
@@ -151,6 +152,22 @@ services:
       - /srv/appdata/matrix/element/config.json:/app/config.json:ro
     ports:
       - "${MATRIX_ELEMENT_PORT}:8080"
+
+  admin:
+    # Element Admin: web admin panel for Synapse + MAS (invite tokens, users, rooms). A static page; it signs in through
+    # MAS (urn:mas:admin, urn:synapse:admin:*) and talks to account.example.com and matrix.example.com directly, so it
+    # holds no secrets. matrix-admin.example.com is behind authentik as well (gen.py "auth").
+    image: oci.element.io/element-admin:0.1.21
+    container_name: matrix-admin
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      # skips the "which server?" question
+      SERVER_NAME: matrix.example.com
+    ports:
+      - "${MATRIX_ADMIN_PORT}:8080"
 
   web:
     # WizardChat (gitlab.com/wizardchat/wizardchat): Discord-style Matrix client, the same app as the desktop and

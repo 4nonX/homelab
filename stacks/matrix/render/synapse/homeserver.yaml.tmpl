@@ -75,6 +75,8 @@ experimental_features:
   # rate limited and capped by Synapse, and the channel only carries ciphertext.
   msc4108_enabled: true
   msc4388_mode: open
+  # MSC4143: the unstable /_matrix/client/unstable/org.matrix.msc4143/rtc/transports endpoint (matrix_rtc below)
+  msc4143_enabled: true
 max_event_delay_duration: 24h
 rc_message:
   per_second: 0.5
@@ -83,7 +85,17 @@ rc_delayed_event_mgmt:
   per_second: 1
   burst_count: 20
 
-# /.well-known/matrix/client: where clients find the call service (lk-jwt-service)
+# where clients find the call service (lk-jwt-service). Two places with the same content:
+# - matrix_rtc.transports: served by Synapse on /_matrix/client/v1/rtc/transports (and the msc4143 unstable path).
+#   Current Element X / Element Call ask here first and fail with MISSING_MATRIX_RTC_TRANSPORT when it is empty
+#   (seen 2026-12-11). Type "livekit" with only livekit_service_url: the client fetches its LiveKit token from
+#   lk-jwt-service directly, which is how our lk-jwt-service works. The stable "m.livekit" type with `url` would need
+#   lk-jwt-service registered as an application service (Synapse docs), so it is not advertised.
+# - .well-known/matrix/client rtc_foci: older clients (WizardChat) and the fallback of newer ones.
+matrix_rtc:
+  transports:
+    - type: livekit
+      livekit_service_url: "https://rtc.example.com"
 extra_well_known_client_content:
   org.matrix.msc4143.rtc_foci:
     - type: livekit

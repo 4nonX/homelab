@@ -23,6 +23,7 @@ APPS = [
     ("dockpeek", 3420, "auth"),
     ("matrix", 8290, "open"),
     ("account", 8295, "open"),
+    ("matrix-admin", 8296, "auth"),
 ]
 
 # extra routers on a host that is already in APPS: name, rule, service, priority (higher wins over the host's own router)
