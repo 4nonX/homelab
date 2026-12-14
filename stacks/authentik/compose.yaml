@@ -1,5 +1,6 @@
 # authentik - based on the official compose file (goauthentik.io/docker-compose.yml)
-# adapted: pinned images, host port 7000 (https port not published), data under /srv/appdata/authentik (secrets in .env)
+# adapted: pinned images, host port ${SERVER_PORT} (https port not published), data under /srv/appdata/authentik (secrets in .env),
+# mail through Stalwart, blueprints from Git (./blueprints, see README.md)
 name: authentik
 services:
   postgresql:
@@ -18,7 +19,7 @@ services:
       POSTGRES_USER: ${PG_USER:-authentik}
       POSTGRES_DB: ${PG_DB:-authentik}
   server:
-    image: ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7
+    image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
     restart: unless-stopped
     command: server
     environment:
@@ -26,9 +27,21 @@ services:
       AUTHENTIK_POSTGRESQL__USER: ${PG_USER:-authentik}
       AUTHENTIK_POSTGRESQL__NAME: ${PG_DB:-authentik}
       AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
+      # mail (invitations, recovery) through Stalwart like MAS and Vaultwarden: LAN submission listener with STARTTLS,
+      # app password "authentik" of admin@example.com (send only), password from OpenBao kv/stacks/authentik
+      # AUTHENTIK_EMAIL__PASSWORD via .env. Test: Admin > System > System Tasks, or "Send via Email" on an invitation.
+      AUTHENTIK_EMAIL__HOST: mail.example.com
+      AUTHENTIK_EMAIL__PORT: "587"
+      AUTHENTIK_EMAIL__USERNAME: admin@example.com
+      AUTHENTIK_EMAIL__USE_TLS: "true"
+      AUTHENTIK_EMAIL__USE_SSL: "false"
+      AUTHENTIK_EMAIL__TIMEOUT: "10"
+      AUTHENTIK_EMAIL__FROM: "Homelab <admin@example.com>"
     volumes:
       - /srv/appdata/authentik/data:/data
       - /srv/appdata/authentik/custom-templates:/templates
+      # blueprints kept in Git (stacks/authentik/blueprints), applied by the worker; mounted in both like upstream
+      - ./blueprints:/blueprints/custom:ro
     env_file:
       - .env
     ports:
@@ -38,7 +51,7 @@ services:
         condition: service_healthy
     shm_size: 512mb
   worker:
-    image: ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7
+    image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
     restart: unless-stopped
     command: worker
     environment:
@@ -46,12 +59,23 @@ services:
       AUTHENTIK_POSTGRESQL__USER: ${PG_USER:-authentik}
       AUTHENTIK_POSTGRESQL__NAME: ${PG_DB:-authentik}
       AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
+      # mail (invitations, recovery) through Stalwart like MAS and Vaultwarden: LAN submission listener with STARTTLS,
+      # app password "authentik" of admin@example.com (send only), password from OpenBao kv/stacks/authentik
+      # AUTHENTIK_EMAIL__PASSWORD via .env. Test: Admin > System > System Tasks, or "Send via Email" on an invitation.
+      AUTHENTIK_EMAIL__HOST: mail.example.com
+      AUTHENTIK_EMAIL__PORT: "587"
+      AUTHENTIK_EMAIL__USERNAME: admin@example.com
+      AUTHENTIK_EMAIL__USE_TLS: "true"
+      AUTHENTIK_EMAIL__USE_SSL: "false"
+      AUTHENTIK_EMAIL__TIMEOUT: "10"
+      AUTHENTIK_EMAIL__FROM: "Homelab <admin@example.com>"
     user: root
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /srv/appdata/authentik/data:/data
       - /srv/appdata/authentik/certs:/certs
       - /srv/appdata/authentik/custom-templates:/templates
+      - ./blueprints:/blueprints/custom:ro
     env_file:
       - .env
     depends_on:

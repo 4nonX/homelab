@@ -1,0 +1,191 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# Access: every application is bound to a group, so a new authentik user (for example an invited Matrix user in
+# "matrix-users") reaches nothing unless a binding says so. All applications except Matrix are for "authentik Admins"
+# only; Matrix's bindings are in matrix-invites.yaml. A NEW APPLICATION MUST BE ADDED HERE (or get its own binding),
+# otherwise every authentik user can open it. "forward-auth" covers every service behind forward auth (*.example.com).
+version: 1
+metadata:
+  name: Homelab application access
+  labels:
+    blueprints.goauthentik.io/description: Bind every non-Matrix application to the group authentik Admins
+entries:
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, affine]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, arcane]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, abs]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, bookstack]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, danvas]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, forgejo]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, forward-auth]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, grimmory]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, homarr]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, immich]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, interlinea]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, linkding]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, memos]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, netbox]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, nextcloud]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, pangolin]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, paperless]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, sure]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, trilium]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, vaultwarden]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
