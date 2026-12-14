@@ -1,0 +1,197 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# Matrix invitations by email (managed in Git, mounted read-only at /blueprints/custom, applied by the worker).
+#
+# Use (authentik admin GUI): Directory > Invitations > New Invitation, flow "matrix-invite", single use,
+# then "Send via Email" with the person's address (optional custom attributes: name, email to pre-fill).
+# The person opens the link, chooses username + password, lands in group "matrix-users" as an External user
+# and is sent on to WizardChat, where "Sign in with authentik" creates the Matrix account (MAS upstream,
+# no invite token needed). External users in "matrix-users" can only open apps bound to that group (Matrix).
+# Overview: stacks/authentik/README.md.
+version: 1
+metadata:
+  name: Matrix invitations
+  labels:
+    blueprints.goauthentik.io/description: Invitation-only enrollment for Matrix users (email invite, External user)
+entries:
+  - model: authentik_core.group
+    id: group
+    identifiers:
+      name: matrix-users
+    attrs:
+      is_superuser: false
+
+  # same bar as MAS's own registration (zxcvbn score at least 3 of 4) plus a breach check
+  - model: authentik_policies_password.passwordpolicy
+    id: password-policy
+    identifiers:
+      name: matrix-invite-password
+    attrs:
+      password_field: password
+      check_static_rules: false
+      check_have_i_been_pwned: true
+      hibp_allowed_count: 0
+      check_zxcvbn: true
+      zxcvbn_score_threshold: 3
+      error_message: Please choose a stronger password.
+
+  - model: authentik_stages_invitation.invitationstage
+    id: invitation
+    identifiers:
+      name: matrix-invite-invitation
+    attrs:
+      continue_flow_without_invitation: false
+
+  - model: authentik_stages_prompt.prompt
+    id: field-username
+    identifiers:
+      name: matrix-invite-field-username
+    attrs:
+      field_key: username
+      label: Username (becomes @username:matrix.example.com)
+      type: username
+      required: true
+      placeholder: Username
+      order: 0
+  - model: authentik_stages_prompt.prompt
+    id: field-name
+    identifiers:
+      name: matrix-invite-field-name
+    attrs:
+      field_key: name
+      label: Display name
+      type: text
+      required: true
+      placeholder: Name
+      order: 1
+  - model: authentik_stages_prompt.prompt
+    id: field-email
+    identifiers:
+      name: matrix-invite-field-email
+    attrs:
+      field_key: email
+      label: Email
+      type: email
+      required: true
+      placeholder: Email
+      order: 2
+  - model: authentik_stages_prompt.prompt
+    id: field-password
+    identifiers:
+      name: matrix-invite-field-password
+    attrs:
+      field_key: password
+      label: Password
+      type: password
+      required: true
+      placeholder: Password
+      order: 3
+  - model: authentik_stages_prompt.prompt
+    id: field-password-repeat
+    identifiers:
+      name: matrix-invite-field-password-repeat
+    attrs:
+      field_key: password_repeat
+      label: Password (repeat)
+      type: password
+      required: true
+      placeholder: Password (repeat)
+      order: 4
+
+  - model: authentik_stages_prompt.promptstage
+    id: prompt
+    identifiers:
+      name: matrix-invite-prompt
+    attrs:
+      fields:
+        - !KeyOf field-username
+        - !KeyOf field-name
+        - !KeyOf field-email
+        - !KeyOf field-password
+        - !KeyOf field-password-repeat
+      validation_policies:
+        - !KeyOf password-policy
+
+  - model: authentik_stages_user_write.userwritestage
+    id: write
+    identifiers:
+      name: matrix-invite-write
+    attrs:
+      user_creation_mode: always_create
+      create_users_as_inactive: false
+      create_users_group: !KeyOf group
+      user_type: external
+      user_path_template: users/matrix
+
+  - model: authentik_stages_user_login.userloginstage
+    id: login
+    identifiers:
+      name: matrix-invite-login
+
+  - model: authentik_stages_redirect.redirectstage
+    id: redirect
+    identifiers:
+      name: matrix-invite-redirect
+    attrs:
+      mode: static
+      target_static: https://chat.example.com
+
+  - model: authentik_flows.flow
+    id: flow
+    identifiers:
+      slug: matrix-invite
+    attrs:
+      name: Matrix invitation
+      title: Join Matrix
+      designation: enrollment
+      authentication: require_unauthenticated
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf invitation
+    attrs:
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf prompt
+    attrs:
+      order: 20
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf write
+    attrs:
+      order: 30
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf login
+    attrs:
+      order: 40
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf redirect
+    attrs:
+      order: 50
+
+  # Matrix (OIDC provider "matrix", used by MAS for "Sign in with authentik") for the admins and invited users
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, matrix]]
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+      negate: false
+      timeout: 30
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_core.application, [slug, matrix]]
+      group: !KeyOf group
+    attrs:
+      order: 1
+      enabled: true
+      negate: false
+      timeout: 30

@@ -138,6 +138,12 @@ flowchart LR
   (password, zxcvbn score at least 3 of 4, an email address confirmed with a code) and get no access to any other
   app. An
   authentik sign-in never takes over an account it did not create (`on_conflict: fail`).
+- **Invites by email from the authentik GUI:** Directory > Invitations > flow `matrix-invite` > "Send via Email".
+  The blueprint [matrix-invites.yaml](../stacks/authentik/blueprints/matrix-invites.yaml) creates the invitation-only
+  enrollment flow: the person picks username and password, becomes an External authentik user in `matrix-users`,
+  and gets the Matrix account at the first "Sign in with authentik". Because authentik opens every application
+  without a policy binding to every user, [access.yaml](../stacks/authentik/blueprints/access.yaml) binds all other
+  applications to the admin group; Matrix is bound to the admins and `matrix-users`.
 - **Mail from MAS** through the mail server's submission port (STARTTLS, send-only app password in `.env`):
   confirmation codes at registration and password reset, so people recover their account without an admin.
 - **Calls are found two ways:** `matrix_rtc.transports` (Synapse's `/_matrix/client/v1/rtc/transports`, which
