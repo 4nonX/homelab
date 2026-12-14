@@ -3,6 +3,7 @@
 #   1. the usual health wait (komodo-postdeploy)
 #   2. apply plan/plan.ndjson with stalwart-cli (idempotent upserts), restart Stalwart so listeners and certificates
 #      follow the plan, wait for health again.
+#   3. refresh the web applications (WebUI) so it matches the server release.
 # Skipped while STALWART_RECOVERY_MODE=1 (bootstrap: apply by hand, infrastructure/mail/README.md). The CLI logs in as the
 # service account gitops (admin role, password STALWART_GITOPS_PASSWORD from OpenBao, accepted only from 127.0.0.1/::1).
 # post_deploy = "bash ../../infrastructure/mail/vm/stalwart-postdeploy"
@@ -19,3 +20,13 @@ docker run --rm -i --network host -e STALWART_URL="${STALWART_URL:-http://127.0.
 docker restart stalwart >/dev/null
 bash ../../platform/docker-vm/komodo-postdeploy stalwart
 echo "stalwart: plan applied, restarted"
+# 3. refresh the web applications (WebUI at /admin + /account). Stalwart keeps a downloaded bundle for 90 days and does
+#    not fetch a new one on restart, but a new server release can need a newer WebUI (1.3.0 needs WebUI 2.3.0 for
+#    booking pages and polls). Non-fatal: on a failed download Stalwart keeps serving the previous bundle.
+if docker run --rm --network host -e STALWART_URL="${STALWART_URL:-http://127.0.0.1:8080}" \
+  -e STALWART_USER=gitops -e STALWART_PASSWORD="$STALWART_GITOPS_PASSWORD" \
+  "$CLI_IMAGE" create Action/UpdateApps; then
+  echo "stalwart: web applications refreshed"
+else
+  echo "stalwart: WARNING web application refresh failed, previous WebUI stays in service" >&2
+fi
