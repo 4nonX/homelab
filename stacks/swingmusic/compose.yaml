@@ -4,6 +4,8 @@ name: swingmusic
 services:
   swingmusic:
     image: ghcr.io/swingmx/swingmusic:v2.1.13@sha256:26b6832d2d800f9685418758a3eac9b5472317d380a7e21dc7ee0f999a4d8e87
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
     container_name: swingmusic
     restart: unless-stopped
     volumes:

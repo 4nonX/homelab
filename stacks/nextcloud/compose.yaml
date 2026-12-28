@@ -69,6 +69,8 @@ services:
   # --------------------------------------------------------------------------
   nextcloud:
     image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+    mem_limit: 6g  # why: docs/memory-limits.md
+    memswap_limit: 6656m
     container_name: nextcloud
     restart: unless-stopped
     depends_on:
@@ -108,6 +110,8 @@ services:
   # --------------------------------------------------------------------------
   nextcloud-cron:
     image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+    mem_limit: 2g  # why: docs/memory-limits.md
+    memswap_limit: 2560m
     container_name: nextcloud-cron
     restart: unless-stopped
     depends_on:
@@ -151,6 +155,8 @@ services:
   # --------------------------------------------------------------------------
   euro-office:
     image: ghcr.io/euro-office/documentserver:latest@sha256:0f19cb676d48f85b826e199ac9e773ea12130f7d32bfc9a45e86aea320441b8a
+    mem_limit: 4g  # why: docs/memory-limits.md
+    memswap_limit: 4608m
     container_name: euro-office
     restart: unless-stopped
     environment:

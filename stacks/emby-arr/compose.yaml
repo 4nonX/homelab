@@ -33,6 +33,8 @@ services:
       retries: 3
   qbittorrent:
     image: linuxserver/qbittorrent:5.2.3_v2.0.13-ls467@sha256:2e074403c7b72e6d89cee3d0d41a47f7b5708c6a9e5316f3958c90765cbe12ce
+    mem_limit: 2g  # why: docs/memory-limits.md
+    memswap_limit: 2560m
     container_name: qbittorrent
     restart: unless-stopped
     depends_on:
@@ -50,6 +52,8 @@ services:
       - /media/mainpool/media/downloads/torrents:/mainpool/Downloads/qBittorrent/downloads
   emby:
     image: emby/embyserver:latest@sha256:7082c63b10a2fcb3805a7eaebba407d5723bc57c085c9f0b29b7d0a702765cc1
+    mem_limit: 4g  # why: docs/memory-limits.md
+    memswap_limit: 4608m
     container_name: emby
     restart: unless-stopped
     environment:
@@ -69,6 +73,8 @@ services:
       - mediastack
   seerr:
     image: seerr/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
     container_name: seerr
     restart: unless-stopped
     environment:
@@ -83,6 +89,8 @@ services:
       - mediastack
   sonarr:
     image: linuxserver/sonarr:4.0.19.2979-ls319@sha256:4b025354d338999e03bf6dbdadcdde94815d39d4a5aba5de3cdc86a56d7d6c51
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
     container_name: sonarr
     restart: unless-stopped
     environment:
@@ -100,6 +108,8 @@ services:
       - mediastack
   radarr:
     image: linuxserver/radarr:6.2.1.10461-ls309@sha256:28852d0eacababc206762af48fe86d78594a4f434cc46b358f9764a857098662
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
     container_name: radarr
     restart: unless-stopped
     environment:
@@ -116,6 +126,8 @@ services:
       - mediastack
   lidarr:
     image: linuxserver/lidarr:3.1.0.4875-ls34@sha256:94a876d1581f2ae5af5b846320d5f6f7a102a4755939ce0b43b01c60f9f86056
+    mem_limit: 1536m  # why: docs/memory-limits.md
+    memswap_limit: 2048m
     container_name: lidarr
     restart: unless-stopped
     environment:
@@ -132,6 +144,8 @@ services:
       - mediastack
   bazarr:
     image: linuxserver/bazarr:v1.6.0-ls354@sha256:5d916d07404296ec35ee726e13e0e558f05952724cf494a7f009d913fb2b12f3
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
     container_name: bazarr
     restart: unless-stopped
     environment:
@@ -149,6 +163,8 @@ services:
       - mediastack
   prowlarr:
     image: linuxserver/prowlarr:2.4.0.5397-ls153@sha256:536036aeb2c740d1a660ccf143b58a8bd6222f09010258fdfc10a538af7bec78
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
     container_name: prowlarr
     restart: unless-stopped
     environment:
@@ -163,6 +179,8 @@ services:
       - mediastack
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
+    mem_limit: 2560m  # why: docs/memory-limits.md
+    memswap_limit: 3072m
     container_name: flaresolverr
     restart: unless-stopped
     environment:
@@ -178,6 +196,8 @@ services:
       - mediastack
   recyclarr:
     image: ghcr.io/recyclarr/recyclarr:8.8.1@sha256:3e9c41b9ec29bbf65fe846864058730d321a21f7695d8c0d9437b73e34d50ad9
+    mem_limit: 512m  # why: docs/memory-limits.md
+    memswap_limit: 1024m
     container_name: recyclarr
     restart: unless-stopped
     environment:
@@ -188,6 +208,8 @@ services:
       - mediastack
   maintainerr:
     image: ghcr.io/jorenn92/maintainerr:latest@sha256:bee84707edaf589cda3d18b6813cbfe3a137b52786210c3a28190e10910c1240
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
     container_name: maintainerr
     restart: unless-stopped
     environment:

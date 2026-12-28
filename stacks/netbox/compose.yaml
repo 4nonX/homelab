@@ -57,6 +57,8 @@ services:
       start_period: 300s
   netbox:
     image: netboxcommunity/netbox:latest-5.0.1@sha256:980b4cba2c53bf806762b890e0d683eb23413330aa1f94f0c06f0cad31603f39
+    mem_limit: 1536m  # why: docs/memory-limits.md
+    memswap_limit: 2048m
     restart: unless-stopped
     depends_on:
       postgres:
@@ -105,6 +107,8 @@ services:
       start_period: 300s
   netbox-worker:
     image: netboxcommunity/netbox:latest-5.0.1@sha256:980b4cba2c53bf806762b890e0d683eb23413330aa1f94f0c06f0cad31603f39
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
     restart: unless-stopped
     depends_on:
       netbox:

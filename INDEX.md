@@ -24,6 +24,9 @@ Map of every file in this repository. Stacks and legacy files are grouped by fol
 | [docs/data-protection.md](docs/data-protection.md) | Datasets, snapshot policy, off-site backups (homelab and VPS), restores, what is not covered yet |
 | [docs/gitops-pipeline.md](docs/gitops-pipeline.md) | Komodo, OpenBao rendering, Renovate, Trivy, health checks, adding a stack |
 | [docs/security.md](docs/security.md) | Security layers and deliberate non-decisions |
+| [docs/monitoring.md](docs/monitoring.md) | Metrics, logs and alerts: parts, decisions, lessons |
+| [docs/resilience.md](docs/resilience.md) | Hanging apps, memory limits, lessons from the rollout |
+| [docs/memory-limits.md](docs/memory-limits.md) | The limit of every app and why, and what has none on purpose |
 | [docs/media-stack.md](docs/media-stack.md) | Arr suite + Emby notes |
 | [docs/productivity-services.md](docs/productivity-services.md) | Files, notes, passwords, chat (Matrix), planning: what each stack is, sign-in, clients |
 | [docs/nextcloud-update-guide.md](docs/nextcloud-update-guide.md) | Post-update steps, failure diagnosis |
@@ -85,6 +88,11 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 |---|---|
 | [platform/aws/openbao-unseal.yaml](platform/aws/openbao-unseal.yaml) | CloudFormation: KMS key, least-privilege IAM user, email on every key use |
 | [platform/docker-vm/bao-render-env](platform/docker-vm/bao-render-env) | Render .env files from OpenBao (literal values, atomic writes, --check mode) |
+| [platform/docker-vm/90-inotify.conf](platform/docker-vm/90-inotify.conf) | Kernel setting: more file watchers per user |
+| [platform/docker-vm/container-heal](platform/docker-vm/container-heal) | Restart apps whose health check fails for 10 minutes, with limits against restart loops |
+| [platform/docker-vm/container-heal.conf](platform/docker-vm/container-heal.conf) | The apps it may restart |
+| [platform/docker-vm/container-heal.service](platform/docker-vm/container-heal.service) | Runs container-heal |
+| [platform/docker-vm/container-heal.timer](platform/docker-vm/container-heal.timer) | Every minute |
 | [platform/docker-vm/daemon.json](platform/docker-vm/daemon.json) | Docker daemon: log rotation, address pools off the LAN range |
 | [platform/docker-vm/docker-block-bao.service](platform/docker-vm/docker-block-bao.service) | Firewall rule: containers cannot reach OpenBao |
 | [platform/docker-vm/komodo-bao-watch](platform/docker-vm/komodo-bao-watch) | Redeploy stacks whose secrets changed in OpenBao |

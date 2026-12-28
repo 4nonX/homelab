@@ -7,6 +7,8 @@ name: affine
 services:
   affine:
     image: ghcr.io/toeverything/affine:0.27.3@sha256:d9d145f9f47b862d1fa96e2a887052b5762846237f75fbb077be990ef646e05c
+    mem_limit: 3g  # why: docs/memory-limits.md
+    memswap_limit: 3584m
     container_name: affine_server
     restart: unless-stopped
     depends_on:
