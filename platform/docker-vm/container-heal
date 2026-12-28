@@ -1,0 +1,173 @@
+#!/usr/bin/python3 -I
+"""container-heal: restart apps that hang, on VM docker.
+
+"restart: unless-stopped" only helps when a container exits. An app that hangs keeps running and only its health check
+fails; Docker reports "unhealthy" and does nothing. Grimmory hung like that for 23 hours (2026-12-27).
+
+Run every minute by container-heal.timer. It restarts a container only if all of this is true:
+  - its name is in /etc/container-heal.conf (databases and the VPN are left out on purpose)
+  - Docker has called it unhealthy for 10 minutes without a break, and it was started at least 15 minutes ago
+  - it was restarted by this script less than 2 times in the last 6 hours (then it needs a person)
+  - fewer than 3 listed apps are unhealthy at the same time (then the cause is shared, such as busy disks,
+    and restarts would add to it)
+At most one restart per run. Everything it does is in the journal: journalctl -u container-heal
+Pause: systemctl stop container-heal.timer (until the next boot or systemctl start)
+Look without restarting anything: container-heal --dry-run
+
+Install or update on VM docker, from this folder:
+  install -m 755 container-heal /usr/local/sbin/ && install -m 644 container-heal.conf /etc/ &&
+  install -m 644 container-heal.service container-heal.timer /etc/systemd/system/ &&
+  systemctl daemon-reload && systemctl enable --now container-heal.timer
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+UNHEALTHY_FOR = 10 * 60
+MIN_AGE = 15 * 60
+MAX_RESTARTS = 2
+RESTART_WINDOW = 6 * 3600
+SHARED_CAUSE = 3
+# after a longer pause between two runs nobody knows whether the app was unhealthy in between: start counting again
+MAX_GAP = 5 * 60
+# databases inside an app (ReadMeABook) need more than Docker's 10 seconds to stop cleanly
+STOP_SECONDS = 60
+
+
+def docker(*args, timeout):
+    return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def read_names(path):
+    with open(path, encoding="utf-8") as f:
+        lines = (line.split("#", 1)[0].strip() for line in f)
+        return [line for line in lines if line]
+
+
+def read_state(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            state = json.load(f)
+        return {"last_run": float(state["last_run"]), "apps": dict(state["apps"])}
+    except FileNotFoundError:
+        pass
+    except (ValueError, KeyError, TypeError) as e:
+        print(f"state file unreadable, starting over: {e}", file=sys.stderr)
+    return {"last_run": 0.0, "apps": {}}
+
+
+def write_state(path, state):
+    tmp = path + ".new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f)
+    os.replace(tmp, path)
+
+
+def started_at(value):
+    # Docker writes nanoseconds, Python reads at most microseconds
+    return datetime.fromisoformat(value[:19] + "+00:00").timestamp()
+
+
+def inspect(names):
+    """State of the listed containers that exist. A name without a container is normal: the app may be removed."""
+    r = docker("container", "inspect", *names, timeout=50)
+    try:
+        found = json.loads(r.stdout or "[]")
+    except ValueError:
+        found = []
+    if not found:
+        raise RuntimeError(f"docker inspect failed: {r.stderr.strip()[:300]}")
+    return {c["Name"].lstrip("/"): c for c in found}
+
+
+def main():
+    p = argparse.ArgumentParser(description="Restart apps that Docker has called unhealthy for 10 minutes.")
+    p.add_argument("--config", default="/etc/container-heal.conf")
+    p.add_argument("--state", default="/var/lib/container-heal/state.json")
+    p.add_argument("--dry-run", action="store_true", help="show what is unhealthy, restart and save nothing")
+    a = p.parse_args()
+
+    names = read_names(a.config)
+    if not names:
+        print(f"no apps listed in {a.config}", file=sys.stderr)
+        return 1
+    now = time.time()
+    state = read_state(a.state)
+    fresh = 0 <= now - state["last_run"] <= MAX_GAP
+    containers = inspect(names)
+
+    apps, unhealthy = {}, []
+    for name in names:
+        old = state["apps"].get(name, {})
+        restarts = [t for t in old.get("restarts", []) if 0 <= now - t < RESTART_WINDOW]
+        entry = {"restarts": restarts}
+        c = containers.get(name)
+        health = ((c or {}).get("State") or {}).get("Health") or {}
+        if c and c["State"]["Running"] and health.get("Status") == "unhealthy":
+            same = fresh and old.get("id") == c["Id"] and "since" in old
+            entry.update(id=c["Id"], since=old["since"] if same else now, told=same and old.get("told", False))
+            unhealthy.append(name)
+            if not same:
+                print(f"{name}: unhealthy, restart in {UNHEALTHY_FOR // 60} minutes if it stays like this")
+        elif fresh and "since" in old:
+            print(f"{name}: no longer unhealthy")
+        if restarts or "since" in entry:
+            apps[name] = entry
+
+    due = [n for n in unhealthy
+           if now - apps[n]["since"] >= UNHEALTHY_FOR
+           and now - started_at(containers[n]["State"]["StartedAt"]) >= MIN_AGE]
+    rc, restarted = 0, False
+    for name in due:
+        entry = apps[name]
+        if len(unhealthy) >= SHARED_CAUSE:
+            reason = f"{len(unhealthy)} apps are unhealthy at once ({', '.join(unhealthy)}), probably a shared cause"
+        elif len(entry["restarts"]) >= MAX_RESTARTS:
+            reason = f"already restarted {MAX_RESTARTS} times in {RESTART_WINDOW // 3600} hours, a person has to look"
+        else:
+            reason = None
+        if reason:
+            if not entry["told"]:
+                print(f"{name}: not restarted, {reason}")
+                entry["told"] = True
+            continue
+        if restarted:
+            continue
+        restarted = True
+        log = containers[name]["State"]["Health"].get("Log") or [{}]
+        last = " ".join(str(log[-1].get("Output", "")).split())[:300]
+        minutes = int((now - entry["since"]) // 60)
+        print(f"{name}: unhealthy for {minutes} minutes, {'would restart' if a.dry_run else 'restarting'}. "
+              f"Last health check: {last or 'no output'}", flush=True)
+        if a.dry_run:
+            continue
+        # count the attempt before it runs, so that a crash here can't lead to endless restarts
+        entry["restarts"].append(now)
+        del entry["since"], entry["id"], entry["told"]
+        write_state(a.state, {"last_run": now, "apps": apps})
+        try:
+            r = docker("restart", "-t", str(STOP_SECONDS), name, timeout=STOP_SECONDS + 120)
+            error = r.stderr.strip()[:300] if r.returncode else None
+        except subprocess.TimeoutExpired:
+            error = "docker did not finish in time"
+        if error is None:
+            print(f"{name}: restarted")
+        else:
+            print(f"{name}: restart failed: {error}", file=sys.stderr)
+            rc = 1
+
+    if not a.dry_run:
+        write_state(a.state, {"last_run": time.time(), "apps": apps})
+    return rc
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
+        print(f"container-heal: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -20,6 +20,8 @@ services:
       POSTGRES_DB: ${PG_DB:-authentik}
   server:
     image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
+    mem_limit: 2g  # why: docs/memory-limits.md
+    memswap_limit: 2560m
     restart: unless-stopped
     command: server
     environment:
@@ -52,6 +54,8 @@ services:
     shm_size: 512mb
   worker:
     image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
+    mem_limit: 1536m  # why: docs/memory-limits.md
+    memswap_limit: 2048m
     restart: unless-stopped
     command: worker
     environment:

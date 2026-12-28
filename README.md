@@ -143,7 +143,7 @@ account on the same box. Details: [docs/data-protection.md](docs/data-protection
 stacks/<name>/          compose.yaml + .env.example (+ config) of every running stack, sanitized
 platform/
   docker-vm/            Komodo hooks (pre/post deploy, compose wrapper, log redaction), OpenBao renderer,
-                        secret watcher, container-to-OpenBao firewall rule, daemon.json
+                        secret watcher, restarter for hanging apps, container-to-OpenBao firewall rule, daemon.json
   komodo/               Komodo Core compose, script that sets the post-deploy hook on all stacks
   openbao/              config, ACL policies, daily Raft snapshot, nftables, round-trip check
   aws/                  CloudFormation: KMS key for auto-unseal + alert on every key use
@@ -152,7 +152,7 @@ platform/
   access/               LXC with a second newt: setup script, egress firewall, sandboxed service
   github/               Renovate config, Renovate and Trivy workflows, PR scan script
 infrastructure/         the Pangolin edge on the VPS: docs, sanitized config, CrowdSec, Fail2Ban, backup
-docs/                   architecture, pipeline, security, data protection, service guides
+docs/                   architecture, pipeline, security, data protection, monitoring, resilience, service guides
 legacy/                 previous NixOS/ZimaOS-era stacks and docs, earlier edge designs (not deployed)
 ```
 
@@ -168,6 +168,9 @@ The workflows under `platform/github/` are copies for reference; they are not ac
 | [GitOps pipeline](docs/gitops-pipeline.md) | Komodo, OpenBao rendering, Renovate, Trivy, health checks, adding a stack |
 | [Security](docs/security.md) | Each layer, and the decisions behind what is *not* locked down |
 | [Data protection](docs/data-protection.md) | Datasets, snapshot policy, off-site backup, what is not covered yet |
+| [Monitoring](docs/monitoring.md) | Grafana, VictoriaMetrics, VictoriaLogs, Alloy, Gatus: design, decisions, lessons |
+| [Resilience](docs/resilience.md) | Hanging apps, memory limits, what restarts by itself and what does not |
+| [Memory limits](docs/memory-limits.md) | The limit of every app and why, and what has none on purpose |
 | [Pangolin edge](infrastructure/networking/pangolin/README.md) | The VPS: components, traffic flow, raw TCP/UDP resources, hardening, backup, lessons |
 | [Traefik](infrastructure/networking/traefik/README.md) | The two proxy layers and why there are two |
 | [CrowdSec](infrastructure/security/crowdsec/README.md) | Fail-open bouncer, CGNAT home allowlist, how it was rolled out |

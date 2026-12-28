@@ -4,6 +4,8 @@ name: stremio
 services:
   stremio:
     image: tsaridas/stremio-docker:v1.3.16@sha256:5276e9193e0dabda0e0a8317566a4b8e50937d7babb12eae571c1371b2b13a3e
+    mem_limit: 1536m  # why: docs/memory-limits.md
+    memswap_limit: 2048m
     container_name: stremio
     restart: unless-stopped
     environment:

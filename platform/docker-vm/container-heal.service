@@ -1,0 +1,9 @@
+[Unit]
+Description=Restart apps that have been unhealthy for 10 minutes
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/container-heal
+StateDirectory=container-heal
+TimeoutStartSec=5min

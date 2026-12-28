@@ -60,5 +60,5 @@ every extra lock is also a way to lock yourself out, and a homelab with one admi
 - ZFS checksums every block. Snapshots are taken on the Proxmox host, so a compromised guest cannot delete them.
 - **Deliberate:** no TOTP on the Proxmox root login. Pangolin with 2FA is the only remote way in; a second factor on
   Proxmox itself would add a lockout risk without closing a real gap.
-- **Deliberate:** no push notifications. Problems are noticed by use and checked remotely; Komodo shows failed deploys
-  and alerts in its UI.
+- **Alerts by mail** from Grafana, and from a check outside the house ([monitoring.md](monitoring.md)). Komodo shows failed
+  deploys in its UI.

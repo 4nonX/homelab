@@ -4,6 +4,8 @@ name: forgejo
 services:
   forgejo:
     image: codeberg.org/forgejo/forgejo:14@sha256:a39d4e644a7b0169a03a9d990a973f76f99425f98b3722174f4ae02a74c74105
+    mem_limit: 2g  # why: docs/memory-limits.md
+    memswap_limit: 2560m
     container_name: forgejo
     restart: always
     depends_on:

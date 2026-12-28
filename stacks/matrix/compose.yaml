@@ -88,6 +88,8 @@ services:
 
   synapse:
     image: matrixdotorg/synapse:v1.167.0
+    mem_limit: 2g  # why: docs/memory-limits.md
+    memswap_limit: 2560m
     container_name: matrix-synapse
     restart: unless-stopped
     depends_on:

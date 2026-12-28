@@ -19,6 +19,8 @@ x-rails-env: &rails_env
 services:
   web:
     image: ghcr.io/we-promise/sure:0.7.6-hotfix.1@sha256:950209a9c52dec8d8ec5bcd6e46d39b65de07b9205d2877e6d5e1b94d851b220
+    mem_limit: 1536m  # why: docs/memory-limits.md
+    memswap_limit: 2048m
     volumes:
       - /srv/appdata/sure/app/storage:/rails/storage
     ports:
@@ -40,6 +42,8 @@ services:
       - sure_net
   worker:
     image: ghcr.io/we-promise/sure:0.7.6-hotfix.1@sha256:950209a9c52dec8d8ec5bcd6e46d39b65de07b9205d2877e6d5e1b94d851b220
+    mem_limit: 1536m  # why: docs/memory-limits.md
+    memswap_limit: 2048m
     command: bundle exec sidekiq
     volumes:
       - /srv/appdata/sure/app/storage:/rails/storage

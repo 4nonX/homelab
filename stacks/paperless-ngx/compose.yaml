@@ -18,6 +18,8 @@ services:
       POSTGRES_PASSWORD: ${PAPERLESS_DBPASS}
   webserver:
     image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1@sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9
+    mem_limit: 3g  # why: docs/memory-limits.md
+    memswap_limit: 3584m
     restart: unless-stopped
     depends_on:
       - db
@@ -48,6 +50,8 @@ services:
       OMP_THREAD_LIMIT: 4
   gotenberg:
     image: gotenberg/gotenberg:8.40.0@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
+    mem_limit: 1536m  # why: docs/memory-limits.md
+    memswap_limit: 2048m
     restart: unless-stopped
     command:
       - gotenberg
@@ -55,4 +59,6 @@ services:
       - --chromium-allow-list=file:///tmp/.*
   tika:
     image: docker.io/apache/tika:4.2.0@sha256:0f0fbd7f053a2a9941b816ce6d6974493f5527f40c4d3491f9c2cecec30e612c
+    mem_limit: 2g  # why: docs/memory-limits.md
+    memswap_limit: 2560m
     restart: unless-stopped

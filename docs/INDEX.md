@@ -8,6 +8,9 @@
 | [gitops-pipeline.md](gitops-pipeline.md) | Komodo, OpenBao rendering, Renovate, Trivy, health checks, adding a stack |
 | [security.md](security.md) | Security layers and the deliberate non-decisions |
 | [data-protection.md](data-protection.md) | Datasets, snapshot policy, off-site backups (homelab and VPS), restores, what is not covered yet |
+| [monitoring.md](monitoring.md) | Metrics, logs and alerts: parts, decisions, lessons |
+| [resilience.md](resilience.md) | Hanging apps, memory limits, lessons from the rollout |
+| [memory-limits.md](memory-limits.md) | The limit of every app and why, and what has none on purpose |
 
 ## The edge (VPS)
 
