@@ -1,0 +1,71 @@
+// What the Pangolin VPS sends through Tailscale (infrastructure/networking/pangolin/monitoring). The VPS is on the internet, so it holds no
+// password of the databases: it can only hand in data here, not read or delete any, and only under its own name.
+// The ports are open on VM docker's own loopback address only; stacks/tailscale passes them on.
+prometheus.receive_http "vps" {
+	http {
+		listen_address = "0.0.0.0"
+		listen_port    = 8313
+	}
+	forward_to = [prometheus.relabel.vps.receiver]
+}
+
+prometheus.relabel "vps" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "(node|pangolinvps|container)_.+"
+		action        = "keep"
+	}
+
+	// the alerts tell containers apart by name, across all servers; "traefik" there must not pass for one at home
+	rule {
+		source_labels = ["__name__", "name"]
+		regex         = "container_.+;(.+)"
+		target_label  = "name"
+		replacement   = "vps-$1"
+	}
+
+	rule {
+		target_label = "instance"
+		replacement  = "pangolin-vps"
+	}
+	forward_to = [prometheus.remote_write.metrics.receiver]
+}
+
+loki.source.api "vps" {
+	http {
+		listen_address = "0.0.0.0"
+		listen_port    = 8314
+	}
+
+	// the time on the VPS; without this, lines sent late after an outage would carry the time they arrived
+	use_incoming_timestamp = true
+	forward_to             = [loki.process.vps.receiver]
+}
+
+loki.process "vps" {
+	stage.label_keep {
+		values = ["container", "project", "unit", "level"]
+	}
+	forward_to = [loki.relabel.vps.receiver]
+}
+
+loki.relabel "vps" {
+	rule {
+		target_label = "host"
+		replacement  = "pangolin-vps"
+	}
+
+	rule {
+		source_labels = ["container"]
+		target_label  = "container"
+		replacement   = "vps-$1"
+	}
+
+	rule {
+		source_labels = ["container"]
+		regex         = "vps-journal"
+		target_label  = "container"
+		replacement   = "journal"
+	}
+	forward_to = [loki.write.logs.receiver]
+}

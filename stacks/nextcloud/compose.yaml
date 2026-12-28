@@ -28,6 +28,9 @@ services:
       - effective_io_concurrency=200
       - -c
       - work_mem=5242kB
+      # don't wait for the hard disks on every commit: a power cut can lose about the last second, never damage the database
+      - -c
+      - synchronous_commit=off
     environment:
       POSTGRES_DB: "nextcloud"
       POSTGRES_USER: "nextcloud"
@@ -48,7 +51,7 @@ services:
       retries: 10
       start_period: 10s
   redis:
-    image: redis:alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    image: redis:alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     container_name: redis-nextcloud
     restart: unless-stopped
     command:
@@ -68,7 +71,7 @@ services:
   #  NEXTCLOUD - Main Application
   # --------------------------------------------------------------------------
   nextcloud:
-    image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+    image: nextcloud:35.0.4@sha256:5595ae2387a168ecb18f68deb26bd6d18da38e10da689a1b229cc74a231a40cc
     mem_limit: 6g  # why: docs/memory-limits.md
     memswap_limit: 6656m
     container_name: nextcloud
@@ -109,7 +112,7 @@ services:
   #  CRON - Background Job Execution
   # --------------------------------------------------------------------------
   nextcloud-cron:
-    image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+    image: nextcloud:35.0.4@sha256:5595ae2387a168ecb18f68deb26bd6d18da38e10da689a1b229cc74a231a40cc
     mem_limit: 2g  # why: docs/memory-limits.md
     memswap_limit: 2560m
     container_name: nextcloud-cron
@@ -135,7 +138,7 @@ services:
   #  NOTIFY_PUSH - Client Push (proxied at /push/)
   # --------------------------------------------------------------------------
   notify-push:
-    image: nextcloud:35.0.3@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+    image: nextcloud:35.0.4@sha256:5595ae2387a168ecb18f68deb26bd6d18da38e10da689a1b229cc74a231a40cc
     container_name: nextcloud-notify-push
     restart: unless-stopped
     depends_on:
@@ -154,7 +157,7 @@ services:
   #  EURO-OFFICE - Online Office Suite (Document Server)
   # --------------------------------------------------------------------------
   euro-office:
-    image: ghcr.io/euro-office/documentserver:latest@sha256:0f19cb676d48f85b826e199ac9e773ea12130f7d32bfc9a45e86aea320441b8a
+    image: ghcr.io/euro-office/documentserver:latest@sha256:cf72abbbd8a1b2ab0516eb5f5a486c826debe763e1b73cf287d332443d03e486
     mem_limit: 4g  # why: docs/memory-limits.md
     memswap_limit: 4608m
     container_name: euro-office
@@ -172,7 +175,7 @@ services:
       - /srv/appdata/euro-office/lib:/var/lib/euro-office
       - /srv/appdata/euro-office/db:/var/lib/postgresql
   nats:
-    image: nats:alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
+    image: nats:alpine@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
     container_name: nats-nextcloud
     restart: unless-stopped
     command:
@@ -186,7 +189,7 @@ services:
     networks:
       - nextcloud-net
   talk-signaling:
-    image: strukturag/nextcloud-spreed-signaling:2.2.0@sha256:8eca17b14d6291ca35cb9dceb03da5579e57396827eafcf945e142c2ae2fbfb2
+    image: strukturag/nextcloud-spreed-signaling:2.2.1@sha256:af696b8f5b71d4f3e76f952cadd0484fafced9538938abd452d7903faa50a38a
     container_name: talk-signaling
     restart: unless-stopped
     depends_on:

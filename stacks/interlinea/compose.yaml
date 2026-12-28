@@ -6,7 +6,7 @@
 name: interlinea
 services:
   postgres:
-    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
+    image: postgres:16@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
     container_name: interlinea-postgres
     restart: unless-stopped
     security_opt:
@@ -28,7 +28,7 @@ services:
       start_period: 30s
 
   server:
-    image: ghcr.io/4nonx/interlinea-server:0.6.2@sha256:1bfa57fe73ca35f7747d629b415f3b771f0144792b1446a71e21c599505f7af8
+    image: ghcr.io/4nonx/interlinea-server:0.8.1@sha256:4e537d6e99b4d73d49f596ffec4015ba34b9a319d5a70b944e899116f1b4754e
     container_name: interlinea
     restart: unless-stopped
     security_opt:

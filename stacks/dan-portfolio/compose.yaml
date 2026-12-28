@@ -1,36 +1,33 @@
-# dan-portfolio - own project, compose file from its repository
-# adapted: pinned images, data paths, host ports (secrets in .env)
+# dan-portfolio - own project: page and Go program, no image of its own
+# its deploy workflow delivers www/ (page) and bin/ (program) over SSH; secrets in .env
 name: dan-portfolio
 services:
   webserver:
-    # Floating minor tag: the danpage deploy workflow pulls it (weekly + on every deploy)
-    image: php:8.6-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff
+    # plain base image without shell; runs as nonroot (65532), writes only to /data
+    image: gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
     container_name: dan-portfolio
-    restart: always
+    # exits when the deploy has delivered a new program; the restart policy then starts it
+    entrypoint: ["/app/portfolio"]
+    restart: unless-stopped
+    read_only: true
     security_opt:
       - no-new-privileges:true
-    volumes:
-      - /srv/appdata/dan-portfolio/www:/var/www/html:ro
-      - ./php-security.ini:/usr/local/etc/php/conf.d/99-security.ini:ro
-      - ./apache-security.conf:/etc/apache2/conf-enabled/zz-security.conf:ro
-    ports:
-      - "${WEBSERVER_PORT}:80"
-    networks:
-      - internal-mail
-  mail-relay:
-    image: juanluisbaptiste/postfix:1@sha256:7eb4e044a50428b16989946e0fa76acdfb21274fc7eedc9e0774ea92825d09b7
-    container_name: postfix-relay2
-    restart: always
+    cap_drop:
+      - ALL
     environment:
-      MAILNAME: "example.com"
-      MYNETWORKS: "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-      SMTP_SERVER: "smtp.protonmail.ch"
-      SMTP_PORT: "587"
-      SMTP_USERNAME: "admin@example.com"
-      SMTP_PASSWORD: "${SMTP_PASSWORD}"
-      SERVER_HOSTNAME: "example.com"
-    networks:
-      - internal-mail
-networks:
-  internal-mail:
-    driver: bridge
+      SMTP_ADDR: "mail.example.com:465"
+      SMTP_USER: "admin@example.com"
+      SMTP_PASSWORD: "${WEBSITE_MAIL_PASSWORD:?Set WEBSITE_MAIL_PASSWORD in OpenBao (kv/stacks/dan-portfolio)}"
+      MAIL_TO: "admin@example.com"
+    healthcheck:
+      test: ["CMD", "/app/portfolio", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+    volumes:
+      - /srv/appdata/dan-portfolio/bin:/app:ro
+      - /srv/appdata/dan-portfolio/www:/www:ro
+      # what the program stores
+      - /srv/appdata/dan-portfolio/data:/data
+    ports:
+      - "${WEBSERVER_PORT}:8080"

@@ -9,9 +9,11 @@
 name: matrix
 services:
   postgres:
-    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
+    image: postgres:16@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
     container_name: matrix-postgres
     restart: unless-stopped
+    # don't wait for the hard disks on every commit: a power cut can lose about the last second, never damage the database
+    command: ["postgres", "-c", "synchronous_commit=off"]
     security_opt:
       - no-new-privileges:true
     environment:
@@ -33,7 +35,7 @@ services:
   mas-db-init:
     # one-shot: creates MAS's database "mas" in the same PostgreSQL if it does not exist yet (MAS needs its own,
     # empty database; it never shares Synapse's), exits 0. Runs on every deploy.
-    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
+    image: postgres:16@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
     container_name: matrix-mas-db-init
     restart: "no"
     depends_on:
@@ -49,11 +51,61 @@ services:
         psql -d synapse -tAc "select 1 from pg_database where datname = 'mas'" | grep -q 1 ||
         createdb --maintenance-db=synapse -O synapse -E UTF8 -T template0 mas
 
+  db-dump:
+    # nightly logical dumps of the databases synapse and mas at 02:40 (Europe/Berlin), before the off-site backup at
+    # 03:15 picks up /srv/appdata (platform/proxmox/backup). Format custom (pg_restore), 7 days kept, written as .tmp and
+    # renamed, so a half-written dump never looks complete. last-ok holds the time of the last full run.
+    # The ZFS snapshot of the data folder is crash-consistent; these dumps are the clean restore path.
+    image: postgres:16@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
+    container_name: matrix-db-dump
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: Europe/Berlin
+      PGHOST: postgres
+      PGUSER: synapse
+      PGPASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/matrix}"
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -u
+        umask 077
+        chmod 700 /dumps
+        while :; do
+          now=$$(date +%s); next=$$(date -d "today 02:40" +%s)
+          [ "$$next" -gt "$$now" ] || next=$$(date -d "tomorrow 02:40" +%s)
+          echo "next dump: $$(date -d "@$$next" '+%F %T %Z')"
+          sleep $$((next - now))
+          day=$$(date +%F); ok=1
+          for db in synapse mas; do
+            if pg_dump -Fc -d "$$db" -f "/dumps/$$db-$$day.dump.tmp"; then
+              mv "/dumps/$$db-$$day.dump.tmp" "/dumps/$$db-$$day.dump"
+              echo "dumped $$db: $$(stat -c %s "/dumps/$$db-$$day.dump") bytes"
+            else
+              echo "ERROR: pg_dump $$db failed" >&2; rm -f "/dumps/$$db-$$day.dump.tmp"; ok=0
+            fi
+          done
+          [ "$$ok" = 1 ] && date -Is > /dumps/last-ok
+          find /dumps -name '*.dump' -mtime +6 -delete
+        done
+    volumes:
+      - /srv/appdata/matrix/dumps:/dumps
+    healthcheck:
+      # unhealthy when the last complete run is older than 26 hours (or there was none yet after the first night)
+      test: ["CMD-SHELL", "[ ! -f /dumps/last-ok ] && [ $$(( $$(date +%s) - $$(stat -c %Y /proc/1) )) -lt 93600 ] || [ $$(( $$(date +%s) - $$(stat -c %Y /dumps/last-ok) )) -lt 93600 ]"]
+      interval: 30m
+      timeout: 10s
+      # checks every 10 s during the first minute, so a deploy sees "healthy" right away (komodo-postdeploy)
+      start_period: 1m
+      start_interval: 10s
+
   matrix-render:
     # one-shot: renders homeserver.yaml, log.config, livekit.yaml, mas.yaml and the web clients' config.json from
     # render/ plus .env, creates Synapse's signing key and MAS's secrets (render/mas_secrets.py) if they are missing,
     # exits 0. Runs on every deploy.
-    image: matrixdotorg/synapse:v1.167.0
+    image: matrixdotorg/synapse:v1.167.1
     container_name: matrix-render
     restart: "no"
     entrypoint: ["sh", "-c"]
@@ -71,6 +123,8 @@ services:
       MATRIX_OIDC_CLIENT_ID: "${MATRIX_OIDC_CLIENT_ID:?missing, rendered from OpenBao kv/stacks/matrix}"
       MATRIX_OIDC_CLIENT_SECRET: "${MATRIX_OIDC_CLIENT_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
       MAS_SMTP_PASSWORD: "${MAS_SMTP_PASSWORD:?missing, rendered from OpenBao kv/stacks/matrix}"
+      # shared with coturn on the Pangolin VPS (static-auth-secret), Synapse derives TURN credentials from it
+      SYNAPSE_TURN_SHARED_SECRET: "${SYNAPSE_TURN_SHARED_SECRET:?missing, rendered from OpenBao kv/stacks/matrix}"
       # LiveKit advertises this address to clients for media: the Pangolin VPS, because media arrives through
       # Pangolin raw resources
       LIVEKIT_NODE_IP: "203.0.113.10"
@@ -87,7 +141,7 @@ services:
       - /srv/appdata/matrix/element:/out/element
 
   synapse:
-    image: matrixdotorg/synapse:v1.167.0
+    image: matrixdotorg/synapse:v1.167.1
     mem_limit: 2g  # why: docs/memory-limits.md
     memswap_limit: 2560m
     container_name: matrix-synapse
@@ -119,7 +173,7 @@ services:
     # Matrix Authentication Service: accounts, sign-in (password and authentik), sessions, invite tokens, the
     # compatibility layer for clients without OAuth 2.0 (/_matrix/client/*/login, logout, refresh; routes in
     # stacks/traefik-internal/gen.py). Distroless image, runs as 65532; no shell, so no Docker health check.
-    image: ghcr.io/element-hq/matrix-authentication-service:1.31.0@sha256:6010a05083a0a05458acbd534a55d040e73a3ea181a2c2f0b1c1abc7a2c37469
+    image: ghcr.io/element-hq/matrix-authentication-service:1.31.1@sha256:35d46757d2f2848c648c497ad0ad1a3bbb34e21034d6fd49a8e75046e63c6255
     container_name: matrix-mas
     restart: unless-stopped
     depends_on:
@@ -141,7 +195,7 @@ services:
 
   element:
     # Element Web: the reference Matrix client, signs in through MAS (OAuth 2.0); config.json rendered
-    image: docker.io/vectorim/element-web:v1.12.36@sha256:8812792403c7b9f94c0cd433bd2eb8dd9f1eb8a7908261aece71c1d5e2540561
+    image: docker.io/vectorim/element-web:v1.12.38@sha256:12705b22eedb9345ea42b882e6296730b4c335e4dc02b7831ca2abeb79a9b99f
     container_name: matrix-element
     restart: unless-stopped
     depends_on:
@@ -159,7 +213,7 @@ services:
     # Element Admin: web admin panel for Synapse + MAS (invite tokens, users, rooms). A static page; it signs in through
     # MAS (urn:mas:admin, urn:synapse:admin:*) and talks to account.example.com and matrix.example.com directly, so it
     # holds no secrets. matrix-admin.example.com is behind authentik as well (gen.py "auth").
-    image: oci.element.io/element-admin:0.1.21
+    image: oci.element.io/element-admin:0.1.22
     container_name: matrix-admin
     restart: unless-stopped
     read_only: true
@@ -174,7 +228,7 @@ services:
   web:
     # WizardChat (gitlab.com/wizardchat/wizardchat): Discord-style Matrix client, the same app as the desktop and
     # mobile clients; reads config.json from its own address at start
-    image: registry.gitlab.com/wizardchat/wizardchat:v26.12.7@sha256:696cd33efd80478e05891eea4f4a787a9b7c336f1500166f8104502268b3485e
+    image: registry.gitlab.com/wizardchat/wizardchat:v26.12.10@sha256:af59523a69627c33adc7d206de439daab3a6bddd37eb6b20831c3a5f953ef449
     container_name: matrix-web
     restart: unless-stopped
     depends_on:
@@ -187,7 +241,7 @@ services:
       - "${MATRIX_PORT_80}:80"
 
   livekit:
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.14.1
     container_name: matrix-livekit
     restart: unless-stopped
     depends_on:
@@ -210,7 +264,7 @@ services:
       - "7882:7882/udp"
 
   lk-jwt:
-    image: ghcr.io/element-hq/lk-jwt-service:0.10.0
+    image: ghcr.io/element-hq/lk-jwt-service:0.10.1
     container_name: matrix-lk-jwt
     restart: unless-stopped
     environment:

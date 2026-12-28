@@ -1,0 +1,12 @@
+- greeting:
+    text_size: 2xl
+    text: Homelab
+- datetime:
+    locale: en-GB
+    format:
+      dateStyle: full
+      timeStyle: short
+- search:
+    provider: custom
+    url: https://search.example.com/search?q=
+    target: _self

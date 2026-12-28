@@ -1,0 +1,66 @@
+// /etc/alloy/config.alloy on the mail VPS: metrics and journal go through WireGuard to Alloy on VM mail
+// (stacks/monitoring-mail), which passes them on. No password here on purpose.
+prometheus.exporter.unix "host" {
+	set_collectors = ["cpu", "diskstats", "filesystem", "loadavg", "meminfo", "netdev", "pressure", "stat", "systemd", "textfile", "time", "uname", "vmstat"]
+
+	filesystem {
+		fs_types_exclude     = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|efivarfs|fusectl|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|ramfs|rpc_pipefs|securityfs|squashfs|sysfs|tmpfs|tracefs)$"
+		mount_points_exclude = "^/(dev|proc|run|sys|var/lib/docker/.+)($|/)"
+	}
+
+	netdev {
+		device_include = "^(en.+|eth.+|wg0)$"
+	}
+
+	systemd {
+		unit_include = "^(alloy|certbot|docker|fail2ban|haproxy|mail-vps-metrics|nftables|postfix.*|ssh|unattended-upgrades|unbound|wg-quick@wg0)\\.(service|timer)$"
+	}
+
+	textfile {
+		directory = "/var/lib/mail-vps-metrics"
+	}
+}
+
+prometheus.scrape "host" {
+	targets         = prometheus.exporter.unix.host.targets
+	job_name        = "node"
+	scrape_interval = "1m"
+	scrape_timeout  = "30s"
+	forward_to      = [prometheus.remote_write.home.receiver]
+}
+
+prometheus.remote_write "home" {
+	endpoint {
+		url = "http://10.200.0.2:8311/api/v1/metrics/write"
+	}
+}
+
+loki.relabel "journal" {
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		target_label  = "unit"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+	forward_to = []
+}
+
+loki.source.journal "host" {
+	max_age       = "12h"
+	labels        = {host = "mail-vps", container = "journal"}
+	relabel_rules = loki.relabel.journal.rules
+	forward_to    = [loki.write.home.receiver]
+}
+
+loki.write "home" {
+	endpoint {
+		url = "http://10.200.0.2:8312/loki/api/v1/push"
+
+		// while home is offline, wait instead of dropping lines after ten attempts (about 8 hours)
+		max_backoff_period  = "5m"
+		max_backoff_retries = 100
+	}
+}

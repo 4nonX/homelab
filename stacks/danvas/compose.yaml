@@ -3,7 +3,7 @@
 name: danvas
 services:
   db:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -23,7 +23,7 @@ services:
       # The first start creates the database, which takes a while on slow disks.
       start_period: 60s
   app:
-    image: ghcr.io/4nonx/danvas:v2.0.0@sha256:91ba5941cd7be3b8435a056c08ba5e799e531ab95277f40b945b1e4188d664c3
+    image: ghcr.io/4nonx/danvas:v2.0.2@sha256:c3fca641a4d4bf2aab95c9c555a5dc670524049a5ea5886b634e8e7527d20e85
     restart: unless-stopped
     # Runs directly as PUID:PGID: every earlier start as root already handed storage to that user,
     # so the entrypoint's root setup (chown, setpriv) is not needed. No capabilities.

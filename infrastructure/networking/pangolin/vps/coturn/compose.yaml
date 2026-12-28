@@ -1,0 +1,23 @@
+# coturn on the Pangolin VPS (/opt/coturn): TURN relay for classic 1:1 Matrix calls (stacks/matrix, Synapse turn_uris).
+# Reference copy, not deployed by Komodo (the VPS is managed by hand, see ../../README.md).
+# Runs on the VPS itself, not behind a Pangolin raw resource: newt rewrites the source address of every packet, and
+# TURN checks peer permissions by source address, so relayed media would be dropped. Host network, because the relay
+# port range is published as it is and docker-proxy per port would add nothing but overhead.
+# Its own compose project, so deploying it never recreates gerbil or traefik (no downtime for public routes).
+name: coturn
+services:
+  coturn:
+    image: docker.io/coturn/coturn:4.19.2-alpine
+    container_name: coturn
+    restart: unless-stopped
+    network_mode: host
+    security_opt:
+      - no-new-privileges:true
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    volumes:
+      # rendered once on the VPS from turnserver.conf in this folder (holds the shared secret: mode 600, not in git)
+      - /opt/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    deploy:
+      resources:
+        limits:
+          memory: 256m

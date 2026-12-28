@@ -1,0 +1,79 @@
+# monitoring-mail - Alloy on VM mail (Komodo server "mail"): collects this VM and is the mail VPS's only way to the
+# databases of the stack "monitoring" on VM docker. Overview: docs/monitoring.md.
+name: monitoring-mail
+services:
+  alloy:
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    # not "alloy": the alerts tell containers apart by name, across all servers
+    container_name: alloy-mail
+    restart: unless-stopped
+    # VM mail runs with about 2 GB; mail comes first
+    mem_limit: 384m
+    # same rights as Alloy on VM docker (stacks/monitoring): root that may read, but not write
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_READ_SEARCH
+      - SYS_PTRACE
+    security_opt:
+      - no-new-privileges:true
+      - apparmor:unconfined
+    environment:
+      GOMEMLIMIT: 300MiB
+      METRICS_PASSWORD: "${METRICS_PASSWORD:?missing, rendered from OpenBao kv/stacks/monitoring-mail}"
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy
+    volumes:
+      - ./alloy:/etc/alloy:ro
+      - /srv/local/monitoring-mail/alloy:/var/lib/alloy/data
+      # only what is read, not the whole file system as on VM docker: /srv/mail holds the mail
+      - /proc:/rootfs/proc:ro
+      - /sys:/rootfs/sys:ro
+      - /sys:/sys:ro
+      - /run/udev/data:/rootfs/run/udev/data:ro
+      - /var/log/journal:/rootfs/var/log/journal:ro
+      - /var/lib/docker/containers:/rootfs/var/lib/docker/containers:ro
+      - /var/lib/docker/image:/rootfs/var/lib/docker/image:ro
+    ports:
+      # only the WireGuard address: the mail VPS is the only other machine in that network
+      - "10.200.0.2:8311:8311"
+      - "10.200.0.2:8312:8312"
+    depends_on:
+      socket-proxy:
+        condition: service_started
+    networks:
+      - default
+      - docker-api
+
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.10@sha256:3089d0e7650e5dc15c1188c4a76424c6b940a99d3023cc1454c975d329e7cccd
+    container_name: monitoring-mail-socket-proxy
+    restart: unless-stopped
+    environment:
+      # read only: GET on these endpoints, every write (POST/DELETE) refused
+      CONTAINERS: "1"
+      IMAGES: "1"
+      INFO: "1"
+      NETWORKS: "1"
+      VERSION: "1"
+      PING: "1"
+      POST: "0"
+      LOG_LEVEL: warning
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - docker-api
+
+networks:
+  # internal: no route out and no published port; only Alloy reaches the proxy
+  docker-api:
+    internal: true

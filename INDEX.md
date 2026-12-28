@@ -40,27 +40,31 @@ Each folder: `compose.yaml` (sanitized, pinned images) and `.env.example` (keys 
 | Stack | Files |
 |---|---|
 | [affine](stacks/affine/) | [.env.example](stacks/affine/.env.example), [compose.yaml](stacks/affine/compose.yaml), [render/config.json](stacks/affine/render/config.json), [render/render-config.mjs](stacks/affine/render/render-config.mjs) |
-| [authentik](stacks/authentik/) | [.env.example](stacks/authentik/.env.example), [compose.yaml](stacks/authentik/compose.yaml) |
+| [authentik](stacks/authentik/) | [.env.example](stacks/authentik/.env.example), [README.md](stacks/authentik/README.md), [blueprints/access.yaml](stacks/authentik/blueprints/access.yaml), [blueprints/grafana.yaml](stacks/authentik/blueprints/grafana.yaml), [blueprints/matrix-invites.yaml](stacks/authentik/blueprints/matrix-invites.yaml), [compose.yaml](stacks/authentik/compose.yaml) |
 | [bentopdf](stacks/bentopdf/) | [.env.example](stacks/bentopdf/.env.example), [compose.yaml](stacks/bentopdf/compose.yaml) |
 | [bookstack](stacks/bookstack/) | [.env.example](stacks/bookstack/.env.example), [compose.yaml](stacks/bookstack/compose.yaml) |
-| [boox](stacks/boox/) | [.env.example](stacks/boox/.env.example), [compose.yaml](stacks/boox/compose.yaml) |
+| [boox](stacks/boox/) | [.env.example](stacks/boox/.env.example), [bookkeep/fix-torrents.py](stacks/boox/bookkeep/fix-torrents.py), [compose.yaml](stacks/boox/compose.yaml) |
 | [calendar-ce](stacks/calendar-ce/) | [.env.example](stacks/calendar-ce/.env.example), [compose.yaml](stacks/calendar-ce/compose.yaml) |
-| [dan-portfolio](stacks/dan-portfolio/) | [.env.example](stacks/dan-portfolio/.env.example), [apache-security.conf](stacks/dan-portfolio/apache-security.conf), [compose.yaml](stacks/dan-portfolio/compose.yaml), [php-security.ini](stacks/dan-portfolio/php-security.ini) |
+| [dan-portfolio](stacks/dan-portfolio/) | [.env.example](stacks/dan-portfolio/.env.example), [compose.yaml](stacks/dan-portfolio/compose.yaml) |
 | [danvas](stacks/danvas/) | [.env.example](stacks/danvas/.env.example), [compose.yaml](stacks/danvas/compose.yaml) |
 | [dockpeek](stacks/dockpeek/) | [.env.example](stacks/dockpeek/.env.example), [compose.yaml](stacks/dockpeek/compose.yaml) |
 | [dplaneos-website2](stacks/dplaneos-website2/) | [.env.example](stacks/dplaneos-website2/.env.example), [compose.yaml](stacks/dplaneos-website2/compose.yaml) |
-| [emby-arr](stacks/emby-arr/) | [.env.example](stacks/emby-arr/.env.example), [compose.yaml](stacks/emby-arr/compose.yaml) |
+| [emby-arr](stacks/emby-arr/) | [.env.example](stacks/emby-arr/.env.example), [compose.yaml](stacks/emby-arr/compose.yaml), [protonvpn/port-sync.sh](stacks/emby-arr/protonvpn/port-sync.sh) |
 | [forgejo](stacks/forgejo/) | [.env.example](stacks/forgejo/.env.example), [compose.yaml](stacks/forgejo/compose.yaml) |
-| [homarr](stacks/homarr/) | [.env.example](stacks/homarr/.env.example), [compose.yaml](stacks/homarr/compose.yaml), [board/apply_style.py](stacks/homarr/board/apply_style.py), [board/board.css](stacks/homarr/board/board.css), [board/build_board.py](stacks/homarr/board/build_board.py), [board/hapi.py](stacks/homarr/board/hapi.py) |
+| [homepage](stacks/homepage/) | [.env.example](stacks/homepage/.env.example), [compose.yaml](stacks/homepage/compose.yaml), [config/services.yaml](stacks/homepage/config/services.yaml), [config/settings.yaml](stacks/homepage/config/settings.yaml), [config/widgets.yaml](stacks/homepage/config/widgets.yaml), [config/custom.css](stacks/homepage/config/custom.css), [icons/](stacks/homepage/icons/) |
 | [immich](stacks/immich/) | [.env.example](stacks/immich/.env.example), [compose.yaml](stacks/immich/compose.yaml) |
 | [interlinea](stacks/interlinea/) | [.env.example](stacks/interlinea/.env.example), [compose.yaml](stacks/interlinea/compose.yaml) |
+| [keeptrack](stacks/keeptrack/) | [.env.example](stacks/keeptrack/.env.example), [compose.yaml](stacks/keeptrack/compose.yaml) |
 | [linkding](stacks/linkding/) | [.env.example](stacks/linkding/.env.example), [compose.yaml](stacks/linkding/compose.yaml) |
 | [matrix](stacks/matrix/) | [.env.example](stacks/matrix/.env.example), [compose.yaml](stacks/matrix/compose.yaml), [invite.sh](stacks/matrix/invite.sh), [render/render.py](stacks/matrix/render/render.py), [render/mas_secrets.py](stacks/matrix/render/mas_secrets.py), [render/mas/mas.yaml.tmpl](stacks/matrix/render/mas/mas.yaml.tmpl), [render/element/config.json.tmpl](stacks/matrix/render/element/config.json.tmpl), [render/livekit/livekit.yaml.tmpl](stacks/matrix/render/livekit/livekit.yaml.tmpl), [render/synapse/homeserver.yaml.tmpl](stacks/matrix/render/synapse/homeserver.yaml.tmpl), [render/synapse/log.config.tmpl](stacks/matrix/render/synapse/log.config.tmpl), [render/web/config.json.tmpl](stacks/matrix/render/web/config.json.tmpl) |
 | [memos](stacks/memos/) | [.env.example](stacks/memos/.env.example), [compose.yaml](stacks/memos/compose.yaml) |
+| [monitoring](stacks/monitoring/) | [.env.example](stacks/monitoring/.env.example), [alloy/containers.alloy](stacks/monitoring/alloy/containers.alloy), [alloy/host.alloy](stacks/monitoring/alloy/host.alloy), [alloy/logs.alloy](stacks/monitoring/alloy/logs.alloy), [alloy/probes.alloy](stacks/monitoring/alloy/probes.alloy), [alloy/vps.alloy](stacks/monitoring/alloy/vps.alloy), [compose.yaml](stacks/monitoring/compose.yaml), [grafana/dashboards/](stacks/monitoring/grafana/dashboards/), [grafana/provisioning/](stacks/monitoring/grafana/provisioning/) |
+| [monitoring-mail](stacks/monitoring-mail/) | [.env.example](stacks/monitoring-mail/.env.example), [alloy/containers.alloy](stacks/monitoring-mail/alloy/containers.alloy), [alloy/host.alloy](stacks/monitoring-mail/alloy/host.alloy), [alloy/logs.alloy](stacks/monitoring-mail/alloy/logs.alloy), [alloy/vps.alloy](stacks/monitoring-mail/alloy/vps.alloy), [compose.yaml](stacks/monitoring-mail/compose.yaml) |
 | [navidrome](stacks/navidrome/) | [.env.example](stacks/navidrome/.env.example), [compose.yaml](stacks/navidrome/compose.yaml) |
 | [netbox](stacks/netbox/) | [.env.example](stacks/netbox/.env.example), [compose.yaml](stacks/netbox/compose.yaml), [sso.py.example](stacks/netbox/sso.py.example) |
 | [newt](stacks/newt/) | [.env.example](stacks/newt/.env.example), [compose.yaml](stacks/newt/compose.yaml) |
 | [nextcloud](stacks/nextcloud/) | [.env.example](stacks/nextcloud/.env.example), [compose.yaml](stacks/nextcloud/compose.yaml) |
+| [nextexplorer](stacks/nextexplorer/) | [.env.example](stacks/nextexplorer/.env.example), [compose.yaml](stacks/nextexplorer/compose.yaml) |
 | [paperless-ngx](stacks/paperless-ngx/) | [.env.example](stacks/paperless-ngx/.env.example), [compose.yaml](stacks/paperless-ngx/compose.yaml) |
 | [pinchflat](stacks/pinchflat/) | [.env.example](stacks/pinchflat/.env.example), [compose.yaml](stacks/pinchflat/compose.yaml) |
 | [psono](stacks/psono/) | [.env.example](stacks/psono/.env.example), [compose.yaml](stacks/psono/compose.yaml) |
@@ -69,14 +73,14 @@ Each folder: `compose.yaml` (sanitized, pinned images) and `.env.example` (keys 
 | [stremio-server](stacks/stremio-server/) | [compose.yaml](stacks/stremio-server/compose.yaml) |
 | [sure](stacks/sure/) | [.env.example](stacks/sure/.env.example), [compose.yaml](stacks/sure/compose.yaml) |
 | [swingmusic](stacks/swingmusic/) | [.env.example](stacks/swingmusic/.env.example), [compose.yaml](stacks/swingmusic/compose.yaml) |
-| [tailscale](stacks/tailscale/) | [compose.yaml](stacks/tailscale/compose.yaml) |
+| [tailscale](stacks/tailscale/) | [compose.yaml](stacks/tailscale/compose.yaml), [config/serve.json](stacks/tailscale/config/serve.json) |
 | [traefik-internal](stacks/traefik-internal/) | [.env.example](stacks/traefik-internal/.env.example), [compose.yaml](stacks/traefik-internal/compose.yaml), [gen.py](stacks/traefik-internal/gen.py), [config/traefik.yml](stacks/traefik-internal/config/traefik.yml) |
 | [trilium](stacks/trilium/) | [.env.example](stacks/trilium/.env.example), [compose.yaml](stacks/trilium/compose.yaml) |
 | [typehaus](stacks/typehaus/) | [.env.example](stacks/typehaus/.env.example), [compose.yaml](stacks/typehaus/compose.yaml) |
 | [vaultwarden](stacks/vaultwarden/) | [.env.example](stacks/vaultwarden/.env.example), [compose.yaml](stacks/vaultwarden/compose.yaml) |
 | [wallos](stacks/wallos/) | [.env.example](stacks/wallos/.env.example), [compose.yaml](stacks/wallos/compose.yaml) |
 
-homarr board as code: [stacks/homarr/board/](stacks/homarr/board/) - rebuilds the start page (modules, tiles, layouts, style) through homarr's API
+Grafana dashboards and alert rules as code: [stacks/monitoring/grafana/](stacks/monitoring/grafana/) - explained in [docs/monitoring.md](docs/monitoring.md)
 
 Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py) - Route table generator: one table decides authentik per app
 
@@ -134,6 +138,11 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 | [platform/proxmox/backup/homelab-backup-check.service](platform/proxmox/backup/homelab-backup-check.service) | restic check reading a sample of the stored data |
 | [platform/proxmox/backup/homelab-backup-check.timer](platform/proxmox/backup/homelab-backup-check.timer) | Weekly |
 | [platform/proxmox/backup/homelab-backup-failed.service](platform/proxmox/backup/homelab-backup-failed.service) | Mail on failure only |
+| [platform/proxmox/monitoring/config.alloy](platform/proxmox/monitoring/config.alloy) | Alloy on the host: metrics and journal to the monitoring stack |
+| [platform/proxmox/monitoring/homelab-metrics](platform/proxmox/monitoring/homelab-metrics) | SMART values, ZFS pools, thin pool, disks of all guests, OpenBao sealed or not |
+| [platform/proxmox/monitoring/homelab-metrics.service](platform/proxmox/monitoring/homelab-metrics.service) | Runs homelab-metrics |
+| [platform/proxmox/monitoring/homelab-metrics.timer](platform/proxmox/monitoring/homelab-metrics.timer) | Every 5 minutes |
+| [platform/proxmox/monitoring/install.sh](platform/proxmox/monitoring/install.sh) | Installs or updates the collectors |
 
 ---
 
@@ -159,6 +168,14 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 | [infrastructure/networking/pangolin/vps/backup/pangolin-backup-check.timer](infrastructure/networking/pangolin/vps/backup/pangolin-backup-check.timer) | Weekly |
 | [infrastructure/networking/pangolin/vps/backup/pangolin-backup-failed.service](infrastructure/networking/pangolin/vps/backup/pangolin-backup-failed.service) | Mails the journal excerpt when the backup or check fails |
 | [infrastructure/networking/pangolin/vps/backup/mail-relay-setup.sh](infrastructure/networking/pangolin/vps/backup/mail-relay-setup.sh) | Local postfix relay (loopback only, TLS required) for failure mails |
+| [infrastructure/networking/pangolin/vps/coturn/compose.yaml](infrastructure/networking/pangolin/vps/coturn/compose.yaml) | TURN relay for 1:1 Matrix calls |
+| [infrastructure/networking/pangolin/vps/coturn/turnserver.conf](infrastructure/networking/pangolin/vps/coturn/turnserver.conf) | coturn settings: time-limited credentials, no relaying into private networks |
+| [infrastructure/networking/pangolin/monitoring/config.alloy](infrastructure/networking/pangolin/monitoring/config.alloy) | Alloy on the VPS: metrics, journal and container logs, sent home through Tailscale |
+| [infrastructure/networking/pangolin/monitoring/pangolin-vps-metrics](infrastructure/networking/pangolin/monitoring/pangolin-vps-metrics) | Container values, list of log files and tunnel state; spares Alloy the access to Docker |
+| [infrastructure/networking/pangolin/monitoring/pangolin-vps-metrics.service](infrastructure/networking/pangolin/monitoring/pangolin-vps-metrics.service) | Runs pangolin-vps-metrics |
+| [infrastructure/networking/pangolin/monitoring/pangolin-vps-metrics.timer](infrastructure/networking/pangolin/monitoring/pangolin-vps-metrics.timer) | Every minute |
+| [infrastructure/networking/pangolin/monitoring/alloy-10-limits.conf](infrastructure/networking/pangolin/monitoring/alloy-10-limits.conf) | Memory limit and rights of Alloy |
+| [infrastructure/networking/pangolin/monitoring/install.sh](infrastructure/networking/pangolin/monitoring/install.sh) | Installs or updates the collector |
 
 ---
 
@@ -187,6 +204,15 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 | [infrastructure/mail/vps/backup-mx/transport](infrastructure/mail/vps/backup-mx/transport) | Queued mail goes home through HAProxy; copies to the pipe |
 | [infrastructure/mail/vps/backup-mx/bcc](infrastructure/mail/vps/backup-mx/bcc) | Which recipients get a copy to the second mailbox |
 | [infrastructure/mail/vps/backup-mx/backup-mx-copy](infrastructure/mail/vps/backup-mx/backup-mx-copy) | Wraps the original as an attachment: "[via backup] <subject>" |
+| [infrastructure/mail/vps/gatus/compose.yaml](infrastructure/mail/vps/gatus/compose.yaml) | Gatus: watches the homelab from outside |
+| [infrastructure/mail/vps/gatus/config/config.yaml](infrastructure/mail/vps/gatus/config/config.yaml) | What Gatus checks and when it mails |
+| [infrastructure/mail/vps/gatus/install.sh](infrastructure/mail/vps/gatus/install.sh) | Installs or updates Gatus |
+| [infrastructure/mail/vps/monitoring/config.alloy](infrastructure/mail/vps/monitoring/config.alloy) | Alloy on the mail VPS: metrics and journal, sent home through WireGuard |
+| [infrastructure/mail/vps/monitoring/mail-vps-metrics](infrastructure/mail/vps/monitoring/mail-vps-metrics) | Postfix queue, WireGuard handshake, HAProxy's view of the mail server |
+| [infrastructure/mail/vps/monitoring/mail-vps-metrics.service](infrastructure/mail/vps/monitoring/mail-vps-metrics.service) | Runs mail-vps-metrics |
+| [infrastructure/mail/vps/monitoring/mail-vps-metrics.timer](infrastructure/mail/vps/monitoring/mail-vps-metrics.timer) | Every 5 minutes |
+| [infrastructure/mail/vps/monitoring/alloy-10-limits.conf](infrastructure/mail/vps/monitoring/alloy-10-limits.conf) | Memory limit of Alloy |
+| [infrastructure/mail/vps/monitoring/install.sh](infrastructure/mail/vps/monitoring/install.sh) | Installs or updates the collector |
 | [infrastructure/mail/vm/setup.sh](infrastructure/mail/vm/setup.sh) | Inside VM mail: data disk, WireGuard, Docker, hooks, Periphery |
 | [infrastructure/mail/vm/wg0.conf.template](infrastructure/mail/vm/wg0.conf.template) | WireGuard client side, keepalive through CGNAT |
 | [infrastructure/mail/vm/docker-10-mailmount.conf](infrastructure/mail/vm/docker-10-mailmount.conf) | Docker refuses to start without /srv/mail mounted |
@@ -207,7 +233,7 @@ Route generator: [stacks/traefik-internal/gen.py](stacks/traefik-internal/gen.py
 | [infrastructure/mail/proxmox/mail-unlock-failed.service](infrastructure/mail/proxmox/mail-unlock-failed.service) | Mail on failure |
 | [infrastructure/mail/proxmox/mail-user.yaml](infrastructure/mail/proxmox/mail-user.yaml) | cloud-init for VM mail |
 | [platform/openbao/policies/mail-unlock.hcl](platform/openbao/policies/mail-unlock.hcl) | AppRole of the host: read the mail dataset key only |
-| [platform/openbao/policies/mail-host.hcl](platform/openbao/policies/mail-host.hcl) | AppRole of VM mail: read the Stalwart stack secrets only |
+| [platform/openbao/policies/mail-host.hcl](platform/openbao/policies/mail-host.hcl) | AppRole of VM mail: read the secrets of its own stacks only |
 
 ---
 

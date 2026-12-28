@@ -3,7 +3,7 @@
 # Formats the 1 TB data disk (only if it is empty), mounts it at /srv/mail, installs Docker, the Komodo Periphery
 # (server "mail") and the same OpenBao/Komodo hooks as VM docker. Safe to run again: every step checks first.
 set -euo pipefail
-F=/root/mail-vm-files; KOMODO_VERSION=v2.3.4
+F=/root/mail-vm-files; KOMODO_VERSION=v2.4.0
 log() { echo "== $*"; }
 
 log "data disk"

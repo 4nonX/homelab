@@ -1,0 +1,34 @@
+// VM mail itself: CPU, memory, disk traffic, pressure. Not how full its disks are: the Proxmox host reports that for every guest.
+prometheus.exporter.unix "host" {
+	procfs_path    = "/rootfs/proc"
+	sysfs_path     = "/rootfs/sys"
+	rootfs_path    = "/rootfs"
+	udev_data_path = "/rootfs/run/udev/data"
+	set_collectors = ["cpu", "diskstats", "loadavg", "meminfo", "pressure", "stat", "time", "uname", "vmstat"]
+}
+
+prometheus.scrape "host" {
+	targets         = prometheus.exporter.unix.host.targets
+	job_name        = "node"
+	scrape_interval = "1m"
+	forward_to      = [prometheus.relabel.instance.receiver]
+}
+
+prometheus.relabel "instance" {
+	rule {
+		target_label = "instance"
+		replacement  = "mail"
+	}
+	forward_to = [prometheus.remote_write.metrics.receiver]
+}
+
+prometheus.remote_write "metrics" {
+	endpoint {
+		url = "http://192.0.2.15:8428/api/v1/write"
+
+		basic_auth {
+			username = "monitoring"
+			password = sys.env("METRICS_PASSWORD")
+		}
+	}
+}

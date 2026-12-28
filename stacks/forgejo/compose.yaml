@@ -3,7 +3,7 @@
 name: forgejo
 services:
   forgejo:
-    image: codeberg.org/forgejo/forgejo:14@sha256:a39d4e644a7b0169a03a9d990a973f76f99425f98b3722174f4ae02a74c74105
+    image: codeberg.org/forgejo/forgejo:17@sha256:e48e91547a2d7dcfc32e667d27a5b168e3e38d08e8d242dcfdc3d945d725ea66
     mem_limit: 2g  # why: docs/memory-limits.md
     memswap_limit: 2560m
     container_name: forgejo
@@ -31,7 +31,7 @@ services:
     networks:
       - forgejo-net
   forgejo-db:
-    image: mariadb:11@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+    image: mariadb:11@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
     container_name: forgejo-db
     restart: always
     environment:
@@ -44,7 +44,7 @@ services:
     networks:
       - forgejo-net
   mail-relay:
-    image: juanluisbaptiste/postfix:1@sha256:7eb4e044a50428b16989946e0fa76acdfb21274fc7eedc9e0774ea92825d09b7
+    image: juanluisbaptiste/postfix:1@sha256:05286476e4853f2f8d5373c443b221538cdb5234ca2747fb6579f7e55c0525e9
     container_name: postfix-relay
     restart: always
     environment:

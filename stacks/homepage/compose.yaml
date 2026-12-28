@@ -1,0 +1,33 @@
+# homepage - start page of the homelab, https://home.example.com (gethomepage/homepage).
+# Everything is in config/ and icons/ in this folder: no database, no data on disk.
+name: homepage
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.11.0@sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3
+    container_name: homepage
+    restart: unless-stopped
+    mem_limit: 512m
+    user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # the address with the port is for the probe of the monitoring, and a way in from the LAN when authentik is down
+      HOMEPAGE_ALLOWED_HOSTS: home.example.com,${DOCKER_HOST_IP}:${HOMEPAGE_PORT}
+      # config/ is read-only, so the log goes to Docker (and from there to Grafana)
+      LOG_TARGETS: stdout
+      # read by config/services.yaml
+      HOMEPAGE_VAR_METRICS_PASSWORD: "${METRICS_PASSWORD:?missing, rendered from OpenBao kv/stacks/homepage}"
+    volumes:
+      - ./config:/app/config:ro
+      - ./icons:/app/public/icons:ro
+    tmpfs:
+      # rendered page; rebuilt at every start
+      - /app/.next/cache:uid=1000,gid=1000
+    extra_hosts:
+      # in the LAN every *.example.com name points at the internal Traefik; Pangolin itself is on the VPS
+      - "pangolin.example.com:203.0.113.10"
+    ports:
+      - "${HOMEPAGE_PORT}:3000"

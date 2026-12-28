@@ -1,0 +1,10 @@
+[Unit]
+Description=State of containers and tunnel for Alloy every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

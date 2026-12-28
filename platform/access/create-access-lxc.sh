@@ -8,7 +8,7 @@ pveam update >/dev/null
 T=$(pveam available --section system | awk '/debian-13-standard_.*_amd64/{print $2}' | sort -V | tail -1)
 [ -n "$T" ] || { echo "no Debian 13 template found"; exit 1; }
 pveam list local | grep -q "$T" || pveam download local "$T"
-pct create $VMID "local:vztmpl/$T" --hostname access --description "Admin access path: second newt, independent of VM docker. infra/access/ in the repo." \
+pct create $VMID "local:vztmpl/$T" --hostname access --description "Admin access path: second newt, independent of VM docker. platform/access/ in the repo." \
   --ostype debian --unprivileged 1 --features nesting=1 --cores 1 --memory 512 --swap 256 --rootfs local-lvm:4 \
   --net0 name=eth0,bridge=vmbr0,firewall=1,gw=192.0.2.1,ip=$IP/24,type=veth --nameserver 192.0.2.1 --searchdomain lan \
   --onboot 1 --startup order=1 --timezone Europe/Berlin

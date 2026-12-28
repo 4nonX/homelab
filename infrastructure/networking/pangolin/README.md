@@ -17,7 +17,8 @@ layers), [CrowdSec](../../security/crowdsec/README.md) (blocking on the VPS).
 | `crowdsec` | `crowdsecurity/crowdsec` | reads Traefik's access log, decides bans; Traefik enforces them |
 
 Published on the VPS: **80/tcp, 443/tcp+udp, 51820/udp, 21820/udp**, the four ports Pangolin documents as required,
-plus **7881/tcp and 7882/udp** for the call media of the matrix stack ([raw resources](#raw-tcpudp-resources-call-media-of-the-matrix-stack)).
+plus **7881/tcp and 7882/udp** for the call media of the matrix stack ([raw resources](#raw-tcpudp-resources-call-media-of-the-matrix-stack))
+and the ports of coturn ([TURN](#turn-coturn-classic-11-calls-of-the-matrix-stack)).
 Pangolin's own ports (3000-3002) stay on the Docker network, as in the official installer; Traefik and Gerbil reach
 Pangolin by container name. Compose file: [vps/docker-compose.yml](vps/docker-compose.yml).
 
@@ -86,6 +87,34 @@ On the VPS (`/opt/pangolin`), keep a copy of every file before editing it:
 Check from outside (mobile data): `nc -vz pangolin.example.com 7881` connects once the matrix stack runs; UDP shows up
 as a working call (`docker logs matrix-livekit` on the Docker VM lists the ICE candidate pair).
 
+## TURN (coturn, classic 1:1 calls of the matrix stack)
+
+Classic 1:1 calls (the phone button in a direct chat of clients without Element Call) are peer to peer and need a TURN relay when
+either side sits behind NAT. Synapse hands out the address and time-limited credentials. coturn runs on the VPS directly, **not**
+behind a raw resource: newt rewrites the source address of every packet, and TURN checks peer permissions by source address, so
+relayed media would be dropped. Group calls use LiveKit (above) and do not need it.
+
+Files: [vps/coturn/](vps/coturn/), the secret is a placeholder. It is a compose project of its own, so it never recreates gerbil or traefik.
+
+| Port on the VPS | Protocol | Use |
+|---|---|---|
+| 3478 | UDP and TCP | TURN (clients connect here) |
+| 49160-49199 | UDP | relay ports (about 20 calls at once) |
+
+1. Store `SYNAPSE_TURN_SHARED_SECRET` (`openssl rand -hex 32`) in OpenBao `kv/stacks/matrix` before deploying the matrix stack.
+2. Copy both files to `/opt/coturn` on the VPS, put the same secret into `turnserver.conf`, set its mode to 600, `docker compose up -d`.
+3. Open the ports in the provider's cloud firewall, if one is active.
+
+`turnserver.conf` refuses to relay into private, loopback and other special networks: a TURN server must not become a way into the VPS's
+own networks.
+
+## Security headers
+
+The headers middleware applies to every public site, so it must not set `contentSecurityPolicy`: Traefik would replace an app's own policy
+with it, and Nextcloud, Vaultwarden and others would lose their protection against injected scripts. It sets `X-Frame-Options` instead.
+A site that others may embed gets its rule in `FRAMED_BY` in [gen.py](../../../stacks/traefik-internal/gen.py); browsers ignore
+`X-Frame-Options` when a `frame-ancestors` rule is present.
+
 ## VPS hardening
 
 | Area | Setting | File |
@@ -95,7 +124,12 @@ as a working call (`docker logs matrix-livekit` on the Docker VM lists the ICE c
 | Ways in | Tailscale on the VPS and the provider's web console, independent of public SSH | |
 | Memory | 2 GB swap file, `vm.swappiness=10` (Pangolin alone takes ~0.7 GB of 2 GB RAM) | |
 | Logs | Traefik access log rotated daily, 7 kept (Pangolin's documented logrotate config) | [vps/logrotate-pangolin-traefik](vps/logrotate-pangolin-traefik) |
-| Exposure | only the four Pangolin ports published, see above | |
+| Exposure | only the ports listed above published | |
+
+## Monitoring
+
+The collector on the VPS ([monitoring/](monitoring/)) sends its values home through Tailscale, not through Pangolin's own tunnel, so they keep
+coming when the tunnel is what broke. Overview: [docs/monitoring.md](../../../docs/monitoring.md).
 
 ## Backup
 

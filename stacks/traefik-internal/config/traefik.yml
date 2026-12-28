@@ -2,6 +2,10 @@
 entryPoints:
   websecure:
     address: ":443"
+    transport:
+      respondingTimeouts:
+        # whole request including the upload; the default of 60s cuts off large files. Same value as on the VPS (Pangolin default)
+        readTimeout: 30m
     forwardedHeaders:
       # Pangolin traffic arrives via the newt container (Docker range): keep the real client IP it forwards
       trustedIPs: ["10.10.0.0/16"]

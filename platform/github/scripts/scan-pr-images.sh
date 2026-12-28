@@ -21,7 +21,8 @@ cves() {
   cat "$f"
 }
 
-# "file<TAB>old<TAB>new" for every changed image line of the diff; old is empty for an added image
+# "file|old|new" for every changed image line of the diff; old is empty for an added image. The separator must not
+# be a tab or space: read merges those, so an empty old field would vanish and the added image would be skipped.
 pairs() {
   git diff "$1" -- 'stacks/*/compose.yaml' 'platform/*/compose.yaml' | awk '
     /^\+\+\+ / { file = substr($2, 3); next }
@@ -32,7 +33,7 @@ pairs() {
       if (ref ~ /\$/) next
       if (sign == "-") old[file] = old[file] " " ref; else new[file] = new[file] " " ref
     }
-    END { for (f in new) { n = split(new[f], a, " "); for (i = 1; i <= n; i++) print f "\t" old[f] "\t" a[i] } }' |
+    END { for (f in new) { n = split(new[f], a, " "); for (i = 1; i <= n; i++) print f "|" old[f] "|" a[i] } }' |
     sort -u
 }
 
@@ -41,7 +42,7 @@ for pr in "$@"; do
   read -r head base < <(gh pr view "$pr" --json headRefOid,baseRefName -q '.headRefOid + " " + .baseRefName')
   git fetch -q origin "$base" "+refs/pull/$pr/head:refs/remotes/pr/$pr"
   status=success; bad=(); n=0
-  while IFS=$'\t' read -r file olds img; do
+  while IFS='|' read -r file olds img; do
     [ -n "$img" ] || continue
     n=$((n + 1)); old=""
     for o in $olds; do [ "$(repo "$o")" = "$(repo "$img")" ] && { old=$o; break; }; done

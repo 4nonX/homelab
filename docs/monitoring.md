@@ -1,7 +1,7 @@
 # Monitoring
 
 State: December 2026. Metrics, logs and alerts for the whole lab: the Proxmox host, the Docker VM with every container, the mail VM and
-both VPS. This page describes the design; the stack's files are not mirrored here yet.
+both VPS. Files: [stacks/monitoring/](../stacks/monitoring/), [stacks/monitoring-mail/](../stacks/monitoring-mail/) and the collectors below.
 
 ```
 Docker VM      Alloy ─────────────────────────────┐
@@ -32,6 +32,31 @@ Mail VPS       Gatus: looks at the public sites from outside
 - **Docker API only through a read-only socket proxy,** as everywhere else in this lab.
 - **Alert mails do not go through the own mail server,** or they would be missing exactly when it is down.
 - **Dashboards and alert rules come from git** and are read-only in Grafana.
+
+- **Every app is asked directly at its port,** past Traefik and authentik, so an alert names the app that fails and not the way to it.
+
+## Files outside the stacks
+
+Komodo only reaches the two Docker VMs. The other machines get their part by hand; each folder has an `install.sh` that checks the
+machine first, can be run again and is also the way to roll out a change.
+
+| Folder | Machine | What |
+|---|---|---|
+| [platform/proxmox/monitoring/](../platform/proxmox/monitoring/) | Proxmox host | Alloy and `homelab-metrics`: SMART, ZFS, thin pool, guest disks, OpenBao |
+| [infrastructure/mail/vps/monitoring/](../infrastructure/mail/vps/monitoring/) | mail VPS | Alloy and `mail-vps-metrics`: Postfix queue, tunnel, HAProxy |
+| [infrastructure/networking/pangolin/monitoring/](../infrastructure/networking/pangolin/monitoring/) | Pangolin VPS | Alloy and `pangolin-vps-metrics`: containers, tunnel |
+| [infrastructure/mail/vps/gatus/](../infrastructure/mail/vps/gatus/) | mail VPS | Gatus |
+
+## Setting it up
+
+1. Secrets: `kv/stacks/monitoring` needs the values of its [.env.example](../stacks/monitoring/.env.example), generated once;
+   `kv/stacks/monitoring-mail` gets a copy of `METRICS_PASSWORD`.
+2. Deploy `monitoring`, then `monitoring-mail` and `tailscale`. The sign-in comes from an authentik blueprint
+   ([grafana.yaml](../stacks/authentik/blueprints/grafana.yaml)): a public client with PKCE, so there is no client secret.
+3. Run `install.sh` on the Proxmox host (it asks for `METRICS_PASSWORD`), then on both VPS.
+4. Send a test mail from Grafana's contact point.
+
+A new app needs an entry in [probes.alloy](../stacks/monitoring/alloy/probes.alloy). Its container values and logs arrive without one.
 
 ## Lessons
 

@@ -31,6 +31,14 @@ log_config: /data/log.config
 media_store_path: /data/media_store
 signing_key_path: /data/signing.key
 max_upload_size: 100M
+# media retention (since 2026-12-11): files nobody has opened for the given time are deleted from the media store,
+# with their thumbnails. "Opened" = loaded in a client or downloaded; never opened counts from the upload.
+# - local (uploads of this server's users, also avatars): 365 days, then gone for good, also in old chats.
+#   Keep a file regardless: Element Admin or the admin API, "protect from quarantine".
+# - remote (cached copies of other servers' files): 30 days; opened again later, Synapse fetches it from its origin.
+media_retention:
+  local_media_lifetime: 365d
+  remote_media_lifetime: 30d
 
 report_stats: false
 trusted_key_servers:
@@ -84,6 +92,17 @@ rc_message:
 rc_delayed_event_mgmt:
   per_second: 1
   burst_count: 20
+
+# TURN for classic 1:1 calls (the phone button in a DM of Element, FluffyChat and other clients without Element
+# Call). coturn runs on the Pangolin VPS itself (infrastructure/networking/pangolin/vps/coturn): behind a raw resource newt would rewrite
+# the peers' addresses and TURN would drop the media. The IP, not turn.example.com: the LAN DNS would
+# send LAN clients to the internal Traefik. Group calls and Element Call do not use this (LiveKit, below).
+turn_uris:
+  - "turn:203.0.113.10:3478?transport=udp"
+  - "turn:203.0.113.10:3478?transport=tcp"
+turn_shared_secret: "${SYNAPSE_TURN_SHARED_SECRET}"
+turn_user_lifetime: 1h
+turn_allow_guests: false
 
 # where clients find the call service (lk-jwt-service). Two places with the same content:
 # - matrix_rtc.transports: served by Synapse on /_matrix/client/v1/rtc/transports (and the msc4143 unstable path).

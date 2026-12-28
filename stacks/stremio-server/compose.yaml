@@ -2,7 +2,7 @@
 name: stremio-server
 services:
   stremio-server:
-    image: stremio/server:v4.22.6@sha256:20df90d6a1848a136165d8b05d9bc762c42dca3c03b573297e495e9f44f6977e
+    image: stremio/server:v4.24.0@sha256:76853b6c888c44553cebededad93a3c94cae844c61e87eb9d587e3b38fa15d6a
     mem_limit: 1536m  # why: docs/memory-limits.md
     memswap_limit: 2048m
     container_name: stremio-server

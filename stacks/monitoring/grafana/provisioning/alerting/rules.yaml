@@ -1,0 +1,815 @@
+# Alert rules. Each rule asks VictoriaMetrics for a value (A) and fires when it passes the threshold (B) for the time in
+# "for". No result means no problem; that data stops arriving is a rule of its own ("... sends no data").
+# Changes take effect when Komodo restarts Grafana after the merge. Grafana shows these rules but cannot edit them.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: homelab
+    folder: Homelab
+    interval: 1m
+    rules:
+      - uid: pve-silent
+        title: Proxmox host sends no data
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'The Proxmox host has stopped sending metrics'
+          description: 'Check on pve: systemctl status alloy'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'count(count_over_time(node_load1{instance="pve"}[1y])) unless on() node_load1{instance="pve"}'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: docker-silent
+        title: VM docker sends no data
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Alloy on VM docker has stopped sending metrics'
+          description: 'Check: docker logs --tail 50 alloy'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'absent(node_load1{instance="docker"})'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: mail-silent
+        title: Mail servers send no data
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.instance }} has stopped sending metrics'
+          description: 'mail = VM mail at home, mail-vps = mail VPS, which sends through WireGuard and VM mail. Check: docker logs --tail 50 alloy-mail on VM mail, systemctl status alloy and wg show wg0 on the VPS'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'count by (instance) (count_over_time(node_load1{instance=~"mail|mail-vps"}[1y])) unless on (instance) node_load1{instance=~"mail|mail-vps"}'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: pangolin-silent
+        title: Pangolin server sends no data
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'The Pangolin server has stopped sending metrics'
+          description: 'They come through Tailscale. If the public sites work too, check there: systemctl status alloy, tailscale status'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'count(count_over_time(node_load1{instance="pangolin-vps"}[1y])) unless on() node_load1{instance="pangolin-vps"}'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: metrics-part
+        title: Host metrics incomplete
+        condition: B
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The metrics script on {{ $labels.instance }} cannot read "{{ $labels.part }}"'
+          description: 'Check on pve: journalctl -u homelab-metrics -n 20, on the mail VPS (mail-vps): journalctl -u mail-vps-metrics -n 20, on the Pangolin VPS: journalctl -u pangolin-vps-metrics -n 20'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'homelab_metrics_success or mailvps_metrics_success or pangolinvps_metrics_success'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: metrics-stale
+        title: Host metrics out of date
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The metrics script on {{ $labels.instance }} has not run for {{ printf "%.0f" $values.A.Value }} minutes'
+          description: 'Its values are old. Check on pve: systemctl status homelab-metrics.timer, on the mail VPS (mail-vps): systemctl status mail-vps-metrics.timer, on the Pangolin VPS: systemctl status pangolin-vps-metrics.timer'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '(time() - node_textfile_mtime_seconds{instance=~"pve|mail-vps|pangolin-vps"}) / 60'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [30]}
+      - uid: app-down
+        title: App does not answer
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.app }} does not answer'
+          description: 'No usable answer for 15 minutes. Logs: dashboard "Logs".'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'probe_success'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: container-gone
+        title: Container gone
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Container {{ $labels.name }} is no longer running'
+          description: 'It ran for more than 2 hours in the last day and is gone now. vps- = on the Pangolin VPS. After removing a container on purpose this ends by itself within a day.'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'count_over_time(container_start_time_seconds{name!=""}[1d]) > 120 unless on (name) container_start_time_seconds{name!=""} and on (instance) node_load1'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: container-restarts
+        title: Container restarts again and again
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.name }} restarted {{ $values.A.Value }} times in 30 minutes'
+          description: 'Logs: dashboard "Logs".'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'changes_prometheus(container_start_time_seconds{name!=""}[30m])'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [2]}
+      - uid: container-unhealthy
+        title: Container unhealthy
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.name }} fails its health check'
+          description: 'It runs, but its own check says it does not work. Logs: dashboard "Logs".'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'container_health_state{name!=""} == 0'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: guest-stopped
+        title: Guest stopped
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.guest }} ({{ $labels.vmid }}) is stopped'
+          description: 'It was running in the last 24 hours.'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'max_over_time(homelab_guest_running[1d]) - homelab_guest_running'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: openbao
+        title: OpenBao sealed or down
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'OpenBao is sealed or does not answer'
+          description: 'Running apps keep working, but no stack can be deployed and VM mail cannot unlock after a restart.'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'homelab_openbao_unsealed'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: disk-full
+        title: Disk almost full
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.mountpoint }} on {{ $labels.instance }} is {{ printf "%.0f" $values.A.Value }} % full'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '100 * (1 - node_filesystem_avail_bytes{fstype!=""} / node_filesystem_size_bytes{fstype!=""})'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [85]}
+      - uid: guest-disk-full
+        title: Guest disk almost full
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.mountpoint }} in {{ $labels.guest }} is {{ printf "%.0f" $values.A.Value }} % full'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '100 * homelab_guest_filesystem_used_bytes{guest!="docker"} / homelab_guest_filesystem_size_bytes'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [85]}
+      - uid: thinpool-full
+        title: Thin pool almost full
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'LVM pool {{ $labels.pool }} is {{ printf "%.0f" $values.A.Value }} % full'
+          description: 'It should have grown by itself at 80 %. A full pool freezes every guest on it (platform/proxmox/README.md).'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '100 * homelab_thinpool_data_ratio or 100 * homelab_thinpool_metadata_ratio'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [85]}
+      - uid: zpool-full
+        title: ZFS pool almost full
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Pool {{ $labels.zpool }} is {{ printf "%.0f" $values.A.Value }} % full'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '100 * homelab_zpool_allocated_bytes / homelab_zpool_size_bytes'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [85]}
+      - uid: zpool-health
+        title: ZFS pool not healthy
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Pool {{ $labels.zpool }} is not ONLINE'
+          description: 'Check on pve: zpool status -v'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'homelab_zpool_healthy'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: smart-failed
+        title: Disk reports failure
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: '/dev/{{ $labels.device }} fails its SMART self-assessment'
+          description: 'Replace the disk. Check on pve: smartctl -a /dev/{{ $labels.device }}'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'smartctl_device_smart_status'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: smart-errors
+        title: New disk errors
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '/dev/{{ $labels.device }} has {{ $values.A.Value }} new errors {{ $labels.attribute_name }}'
+          description: 'Counted over the last 2 days. Check on pve: smartctl -a /dev/{{ $labels.device }}'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'smartctl_device_attribute{attribute_id=~"5|187|197|198"} - min_over_time(smartctl_device_attribute{attribute_id=~"5|187|197|198"}[2d]) or smartctl_device_media_errors - min_over_time(smartctl_device_media_errors[2d])'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: ssd-wear
+        title: SSD wearing out
+        condition: B
+        for: 1h
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: info
+        annotations:
+          summary: '/dev/{{ $labels.device }} has used {{ $values.A.Value }} % of its rated life'
+          description: 'This is the boot disk of the Proxmox host, without a mirror. Plan its replacement. Reminder every 4 weeks.'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'smartctl_device_percentage_used'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [84]}
+      - uid: disk-hot
+        title: Disk too hot
+        condition: B
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '/dev/{{ $labels.device }} is at {{ $values.A.Value }} °C'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'smartctl_device_temperature{temperature_type="current"}'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [65]}
+      - uid: memory-low
+        title: Memory almost full
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.instance }} has only {{ printf "%.1f" $values.A.Value }} % of its memory available'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [5]}
+      - uid: oom
+        title: Process killed for lack of memory
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The kernel killed a process on {{ $labels.instance }} because memory ran out'
+          description: 'Which one: dashboard "Logs", container journal, search "Out of memory".'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'increase(node_vmstat_oom_kill[15m])'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: io-pressure
+        title: Waiting for the disks
+        condition: B
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.instance }} waits for its disks {{ printf "%.0f" $values.A.Value }} % of the time'
+          description: 'What writes most: dashboard "Containers".'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '100 * rate(node_pressure_io_waiting_seconds_total[10m])'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [80]}
+      - uid: unit-failed
+        title: Service failed
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.name }} has failed on {{ $labels.instance }}'
+          description: 'Check there (mail-vps = the mail VPS): journalctl -u {{ $labels.name }} -n 50'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'node_systemd_unit_state{instance=~"pve|mail-vps|pangolin-vps", state="failed"}'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: backup-late
+        title: Backup overdue
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'The off-site backup last started {{ printf "%.0f" $values.A.Value }} hours ago'
+          description: 'Check on pve: systemctl list-timers homelab-backup.timer'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '(time() - node_systemd_timer_last_trigger_seconds{name="homelab-backup.timer"}) / 3600'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [26]}
+      - uid: mail-stuck
+        title: Mail is stuck
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'A mail has been waiting on the mail VPS for {{ printf "%.1f" $values.A.Value }} hours'
+          description: 'Outgoing mail a receiver does not take, or incoming mail waiting for home. Check on the VPS: postqueue -p'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'mailvps_queue_oldest_seconds / 3600'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [4]}
+      - uid: stalwart-down
+        title: Stalwart not reachable from the VPS
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'HAProxy on the mail VPS does not reach Stalwart ({{ $labels.service }})'
+          description: 'Incoming mail waits in the backup MX meanwhile. Check on VM mail: docker logs --tail 50 stalwart'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'mailvps_haproxy_server_up'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: pangolin-tunnel
+        title: Tunnel from Pangolin to home down
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Pangolin has lost the tunnel to {{ $labels.site }}'
+          description: 'No public site answers. Check on VM docker: docker logs --tail 50 newt'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: 'pangolinvps_site_online'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: pangolin-backup-late
+        title: Pangolin backup overdue
+        condition: B
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: 'The off-site backup of the Pangolin server last started {{ printf "%.0f" $values.A.Value }} hours ago'
+          description: 'It runs every hour. Check there: systemctl list-timers pangolin-backup.timer'
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: metrics
+            model:
+              refId: A
+              instant: true
+              expr: '(time() - node_systemd_timer_last_trigger_seconds{name="pangolin-backup.timer"}) / 3600'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [3]}

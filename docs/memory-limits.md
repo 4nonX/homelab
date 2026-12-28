@@ -14,8 +14,7 @@ the others. It is a safety net, not a diet: every value lies well above what the
 - **Java, Node and .NET** size their own memory from the limit (Java: `MaxRAMPercentage`, Node: about half, .NET: three
   quarters). Without a limit they count with the whole VM.
 
-Active since December 2026. How the rollout went: [resilience.md](resilience.md). Grafana and nextExplorer are in the table, but their
-stacks are not mirrored in this repository yet.
+Active since December 2026. How the rollout went: [resilience.md](resilience.md).
 
 ## With a limit
 

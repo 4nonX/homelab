@@ -1,0 +1,93 @@
+// /etc/alloy/config.alloy on the Proxmox host: metrics and journal go to the stack "monitoring" on VM docker.
+// Nothing listens in the LAN; Alloy only sends.
+prometheus.exporter.unix "host" {
+	set_collectors = ["cpu", "diskstats", "filesystem", "hwmon", "loadavg", "meminfo", "netdev", "pressure", "stat", "systemd", "textfile", "time", "uname", "vmstat", "zfs"]
+
+	filesystem {
+		// the ZFS datasets share one pool; its use comes from homelab-metrics
+		fs_types_exclude     = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|efivarfs|fuse.*|fusectl|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|ramfs|rpc_pipefs|securityfs|squashfs|sysfs|tmpfs|tracefs|zfs)$"
+		mount_points_exclude = "^/(dev|proc|run|sys|mnt/homelab-backup)($|/)"
+	}
+
+	netdev {
+		device_include = "^(en.+|eth.+|vmbr[0-9]+|tap[0-9]+i[0-9]+|veth[0-9]+i[0-9]+)$"
+	}
+
+	systemd {
+		unit_include = "^(alloy|homelab-.+|mail-unlock.*|pve.+|sanoid.*|smartmontools|smartd|zfs-.+|zed)\\.(service|timer)$"
+	}
+
+	textfile {
+		directory = "/var/lib/homelab-metrics"
+	}
+}
+
+prometheus.scrape "host" {
+	targets         = prometheus.exporter.unix.host.targets
+	job_name        = "node"
+	scrape_interval = "1m"
+	scrape_timeout  = "30s"
+	forward_to      = [prometheus.relabel.host.receiver]
+}
+
+prometheus.relabel "host" {
+	rule {
+		target_label = "instance"
+		replacement  = "pve"
+	}
+
+	// several hundred ZFS internals; the dashboards use the ARC's size and hit rate
+	rule {
+		source_labels = ["__name__"]
+		regex         = "node_zfs_(abd|dbuf|dmu|dnode|fm|vdev|xuio|zfetch|zil|zpool_objset|zpool_dataset).*"
+		action        = "drop"
+	}
+	forward_to = [prometheus.remote_write.metrics.receiver]
+}
+
+local.file "password" {
+	filename  = "/etc/alloy/metrics-password"
+	is_secret = true
+}
+
+prometheus.remote_write "metrics" {
+	endpoint {
+		url = "http://192.0.2.15:8428/api/v1/write"
+
+		basic_auth {
+			username = "monitoring"
+			password = local.file.password.content
+		}
+	}
+}
+
+loki.relabel "journal" {
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		target_label  = "unit"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+	forward_to = []
+}
+
+loki.source.journal "host" {
+	max_age       = "1h"
+	labels        = {host = "pve", container = "journal"}
+	relabel_rules = loki.relabel.journal.rules
+	forward_to    = [loki.write.logs.receiver]
+}
+
+loki.write "logs" {
+	endpoint {
+		url = "http://192.0.2.15:9428/insert/loki/api/v1/push?disable_message_parsing=1"
+
+		basic_auth {
+			username = "monitoring"
+			password = local.file.password.content
+		}
+	}
+}

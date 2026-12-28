@@ -45,7 +45,7 @@ every extra lock is also a way to lock yourself out, and a homelab with one admi
 
 - **Pinned images:** version plus digest; updates only through reviewed Renovate PRs.
 - **Trivy gate:** a PR that brings in a new fixable CRITICAL CVE is marked red ([pipeline](gitops-pipeline.md)).
-- **No raw Docker socket for dashboards:** dockpeek and homarr reach the Docker API only through
+- **No raw Docker socket for dashboards and collectors:** dockpeek and Alloy reach the Docker API only through
   `linuxserver/socket-proxy` on an internal network (no route out, no published port), read-only (`POST=0`). They can
   list containers, stats and logs; they cannot start, stop or update anything. Updates come from git anyway.
 - **Hardening for own images:** run as a non-root user with `cap_drop: ALL` and `no-new-privileges`. Third-party

@@ -1,0 +1,135 @@
+#!/usr/bin/python3
+"""pangolin-vps-metrics: containers and tunnel of the Pangolin VPS, written for Alloy's textfile collector.
+
+Installed as /usr/local/sbin/pangolin-vps-metrics, run every minute by pangolin-vps-metrics.timer. Only reads.
+Instead of cAdvisor: that needs about as much memory as Alloy itself, and this VPS has 1.8 GB. The container metrics have
+cAdvisor's names, so the dashboard "Containers" and the alerts work with them.
+Also writes the list of log files for Alloy, so Alloy needs no access to Docker, which would amount to root.
+A part that fails is left out of the file and reported as pangolinvps_metrics_success{part="..."} 0.
+"""
+import datetime
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+OUT = os.environ.get("PANGOLIN_VPS_METRICS_OUT", "/var/lib/pangolin-vps-metrics")
+DB = os.environ.get("PANGOLIN_VPS_METRICS_DB", "/opt/pangolin/config/db/db.sqlite")
+CGROUP = "/sys/fs/cgroup"
+HELP = {
+    "container_start_time_seconds": ("gauge", "Unix time the container was started"),
+    "container_memory_working_set_bytes": ("gauge", "Memory in use without the part of the file cache that can be given back"),
+    "container_spec_memory_limit_bytes": ("gauge", "Memory limit, 0 = none"),
+    "container_cpu_usage_seconds_total": ("counter", "CPU time used"),
+    "container_fs_reads_bytes_total": ("counter", "Bytes read from disk"),
+    "container_fs_writes_bytes_total": ("counter", "Bytes written to disk"),
+    "container_network_receive_bytes_total": ("counter", "Bytes received"),
+    "container_network_transmit_bytes_total": ("counter", "Bytes sent"),
+    "container_health_state": ("gauge", "1 = healthy, 0 = unhealthy, missing = starting or no health check"),
+    "pangolinvps_site_online": ("gauge", "1 = Pangolin says the tunnel to this site is up"),
+    "pangolinvps_metrics_success": ("gauge", "1 = this part of pangolin-vps-metrics worked"),
+}
+
+
+def run(*cmd):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    if p.returncode:
+        raise RuntimeError(f"{' '.join(cmd[:3])}: exit {p.returncode}: {p.stderr.strip()[:300]}")
+    return p.stdout
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def unix_time(text):
+    # Docker writes nanoseconds, Python reads at most microseconds
+    return datetime.datetime.fromisoformat(re.sub(r"(\.\d{6})\d*", r"\1", text).replace("Z", "+00:00")).timestamp()
+
+
+def usage(pid, own_network):
+    """Values of one container from its cgroup (version 2) and its network namespace."""
+    group = CGROUP + next(line[3:] for line in read(f"/proc/{pid}/cgroup").splitlines() if line.startswith("0::"))
+    memory = dict(line.split() for line in read(f"{group}/memory.stat").splitlines())
+    yield "container_memory_working_set_bytes", max(0, int(read(f"{group}/memory.current")) - int(memory["inactive_file"]))
+    cpu = dict(line.split() for line in read(f"{group}/cpu.stat").splitlines())
+    yield "container_cpu_usage_seconds_total", int(cpu["usage_usec"]) / 1e6
+    io = [dict(field.split("=") for field in line.split()[1:] if "=" in field) for line in read(f"{group}/io.stat").splitlines()]
+    yield "container_fs_reads_bytes_total", sum(int(d.get("rbytes", 0)) for d in io)
+    yield "container_fs_writes_bytes_total", sum(int(d.get("wbytes", 0)) for d in io)
+    if own_network:
+        cards = [line.split(":", 1) for line in read(f"/proc/{pid}/net/dev").splitlines()[2:]]
+        values = [v.split() for name, v in cards if name.strip().startswith("eth")]
+        yield "container_network_receive_bytes_total", sum(int(v[0]) for v in values)
+        yield "container_network_transmit_bytes_total", sum(int(v[8]) for v in values)
+
+
+def containers():
+    ids = run("docker", "ps", "-q", "--no-trunc").split()
+    logs = []
+    for c in json.loads(run("docker", "inspect", *ids)) if ids else []:
+        labels = {"name": c["Name"].lstrip("/"), "project": (c["Config"]["Labels"] or {}).get("com.docker.compose.project", "")}
+        if c.get("LogPath"):
+            logs.append({"targets": ["localhost"], "labels": {"__path__": c["LogPath"], "container": labels["name"], "project": labels["project"]}})
+        if not c["State"]["Running"]:
+            continue
+        mode = c["HostConfig"]["NetworkMode"]
+        try:
+            rows = list(usage(c["State"]["Pid"], mode != "host" and not mode.startswith("container:")))
+        except (FileNotFoundError, ProcessLookupError):  # stopped since "docker ps"
+            continue
+        yield "container_start_time_seconds", labels, unix_time(c["State"]["StartedAt"])
+        yield "container_spec_memory_limit_bytes", labels, c["HostConfig"]["Memory"]
+        for name, value in rows:
+            yield name, labels, value
+        health = (c["State"].get("Health") or {}).get("Status")
+        if health in ("healthy", "unhealthy"):
+            yield "container_health_state", labels, int(health == "healthy")
+    write("containers.json", json.dumps(logs, indent=1) + "\n")
+
+
+def sites():
+    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
+    try:
+        for name, online in db.execute("SELECT name, online FROM sites WHERE type = 'newt'"):
+            yield "pangolinvps_site_online", {"site": name}, int(bool(online))
+    finally:
+        db.close()
+
+
+def write(name, text):
+    # write next to the target and rename, so Alloy never reads half a file
+    path = os.path.join(OUT, name)
+    fd, tmp = tempfile.mkstemp(dir=OUT, prefix=f".{name}-")
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def main():
+    values, failed = [], 0
+    for part in (containers, sites):
+        try:
+            values += list(part())
+            ok = 1
+        except Exception as e:  # one broken part must not hide the other
+            print(f"{part.__name__}: {e}", file=sys.stderr)
+            ok, failed = 0, failed + 1
+        values.append(("pangolinvps_metrics_success", {"part": part.__name__}, ok))
+    lines = []
+    for name, (kind, text) in HELP.items():
+        rows = [(labels, value) for n, labels, value in values if n == name]
+        if rows:
+            lines += [f"# HELP {name} {text}", f"# TYPE {name} {kind}"]
+            lines += ["{}{{{}}} {}".format(name, ",".join(f"{k}={json.dumps(v)}" for k, v in labels.items()), value) for labels, value in rows]
+    write("pangolin-vps.prom", "\n".join(lines) + "\n")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

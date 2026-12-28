@@ -110,6 +110,7 @@ flowchart LR
 | Container | Role |
 |---|---|
 | `postgres` | PostgreSQL 16: database `synapse` and database `mas` |
+| `db-dump` | nightly dumps of both databases, kept 7 days: the clean way to restore them |
 | `mas-db-init` | one-shot job: creates the database `mas` if it is missing |
 | `matrix-render` | one-shot job: renders `homeserver.yaml`, `livekit.yaml`, `mas.yaml` and the web clients' `config.json` from [render/](../stacks/matrix/render/) and the secrets in `.env`, generates Synapse's signing key and MAS's own secrets once ([mas_secrets.py](../stacks/matrix/render/mas_secrets.py)) |
 | `synapse` | homeserver (`matrix.example.com`): client API, federation over 443 (`.well-known`); accounts and sign-in delegated to MAS |
@@ -123,6 +124,8 @@ flowchart LR
 - **End-to-end encryption everywhere:** `encryption_enabled_by_default_for_room_type: all`, so every new room and
   direct message is encrypted. Keep the recovery key of each account; it is the only way to read old messages on a
   new device when no other session is left to verify it.
+- **Classic 1:1 calls** use a TURN relay on the VPS
+  ([coturn](../infrastructure/networking/pangolin/README.md#turn-coturn-classic-11-calls-of-the-matrix-stack)).
 - **Call media without open ports at home:** LiveKit runs in single-port mode and advertises the Pangolin VPS as its
   address; two Pangolin raw resources forward 7881/tcp and 7882/udp through the tunnel
   ([Pangolin edge](../infrastructure/networking/pangolin/README.md#raw-tcpudp-resources-call-media-of-the-matrix-stack)).

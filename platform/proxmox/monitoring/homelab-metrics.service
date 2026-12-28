@@ -1,0 +1,10 @@
+[Unit]
+Description=Write SMART, ZFS, LVM and guest metrics for Alloy
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homelab-metrics
+StateDirectory=homelab-metrics
+StateDirectoryMode=0755
+TimeoutStartSec=4min
+Nice=10

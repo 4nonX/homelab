@@ -1,0 +1,137 @@
+// Does every app answer? Asked directly at its port, past Traefik and authentik, once a minute. The list follows APPS in
+// stacks/traefik-internal/gen.py: add a new app in both places. Any answer below 500 counts, a login page or "not found" too.
+// Public version: names and ports are examples.
+prometheus.exporter.blackbox "probes" {
+	config = `
+modules:
+  web:
+    prober: http
+    timeout: 15s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      valid_status_codes: [200, 204, 301, 302, 303, 307, 308, 400, 401, 403, 404, 405]
+  tcp:
+    prober: tcp
+    timeout: 10s
+    tcp:
+      preferred_ip_protocol: ip4
+`
+
+	target {
+		name    = "auth"
+		address = "http://192.0.2.15:9000/"
+		module  = "web"
+	}
+
+	target {
+		name    = "immich"
+		address = "http://192.0.2.15:2283/"
+		module  = "web"
+	}
+
+	target {
+		name    = "nextcloud"
+		address = "http://192.0.2.15:8080/"
+		module  = "web"
+	}
+
+	target {
+		name    = "sonarr"
+		address = "http://192.0.2.15:8989/"
+		module  = "web"
+	}
+
+	target {
+		name    = "dockpeek"
+		address = "http://192.0.2.15:3420/"
+		module  = "web"
+	}
+
+	target {
+		name    = "matrix"
+		address = "http://192.0.2.15:8290/"
+		module  = "web"
+	}
+
+	target {
+		name    = "account"
+		address = "http://192.0.2.15:8295/"
+		module  = "web"
+	}
+
+	target {
+		name    = "matrix-admin"
+		address = "http://192.0.2.15:8296/"
+		module  = "web"
+	}
+
+	target {
+		name    = "pve"
+		address = "192.0.2.16:8006"
+		module  = "tcp"
+	}
+
+	target {
+		name    = "samba"
+		address = "192.0.2.19:445"
+		module  = "tcp"
+	}
+
+	target {
+		name    = "mail"
+		address = "192.0.2.21:443"
+		module  = "tcp"
+	}
+
+	target {
+		name    = "vps-pangolin"
+		address = "203.0.113.10:443"
+		module  = "tcp"
+	}
+
+	target {
+		name    = "vps-mail"
+		address = "198.51.100.25:443"
+		module  = "tcp"
+	}
+
+	// OpenBao is missing on purpose: containers may not reach it (platform/docker-vm/docker-block-bao.service); the Proxmox host
+	// reports it (platform/proxmox/monitoring)
+}
+
+discovery.relabel "probes" {
+	targets = prometheus.exporter.blackbox.probes.targets
+
+	rule {
+		source_labels = ["job"]
+		regex         = "integrations/blackbox/(.+)"
+		target_label  = "app"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "probe"
+	}
+}
+
+prometheus.scrape "probes" {
+	targets         = discovery.relabel.probes.output
+	scrape_interval = "1m"
+	scrape_timeout  = "20s"
+	forward_to      = [prometheus.relabel.probes.receiver]
+}
+
+prometheus.relabel "probes" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "probe_(success|duration_seconds|http_status_code)"
+		action        = "keep"
+	}
+
+	rule {
+		regex  = "instance"
+		action = "labeldrop"
+	}
+	forward_to = [prometheus.remote_write.metrics.receiver]
+}

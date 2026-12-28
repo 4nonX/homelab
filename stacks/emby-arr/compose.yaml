@@ -1,47 +1,56 @@
-# emby-arr - built from the official and LinuxServer.io images and their compose examples (gluetun, qbittorrent, emby, seerr, *arr, flaresolverr, recyclarr, maintainerr)
+# emby-arr - built from the official and LinuxServer.io images and their compose examples (protonvpn-cli-docker, qbittorrent, emby, seerr, *arr, flaresolverr, recyclarr, maintainerr)
 # adapted: pinned images, data paths, host ports (secrets in .env)
 name: emby-arr
 services:
-  gluetun:
-    image: qmcgaw/gluetun:latest@sha256:e524bca063181a11a56302669cb82b3e62217e379deeb5f52933ae2a8f80bf5b
-    container_name: gluetun
+  # Proton VPN: Proton's official command line app in a container (community project, not made by Proton). Everything
+  # that shares its network (qBittorrent) can only reach the internet through the VPN; its firewall is loaded before
+  # anything else and stays when the VPN is down. Sign-in and status: https://protonvpn.example.com
+  protonvpn:
+    image: ghcr.io/andrebrait/protonvpn-cli-docker:0.2.2@sha256:69e9f6b393700fb1f135ed5351b6996f8cecc827e1733a1cdcc1dfb608fbbe66
+    container_name: protonvpn
     restart: unless-stopped
+    # the image's own entrypoint, plus the script that passes the forwarded port to qBittorrent
+    entrypoint: [tini, --, /bin/sh, -c, "/port-sync.sh & exec /usr/local/bin/entrypoint.sh"]
     environment:
-      VPN_SERVICE_PROVIDER: "protonvpn"
-      VPN_TYPE: "wireguard"
-      WIREGUARD_PRIVATE_KEY: "${WIREGUARD_PRIVATE_KEY}"
-      WIREGUARD_ADDRESSES: "${WIREGUARD_ADDRESSES}"
-      SERVER_COUNTRIES: "Germany"
-      VPN_PORT_FORWARDING: "on"
-      VPN_PORT_FORWARDING_PROVIDER: "protonvpn"
-      VPN_PORT_FORWARDING_UP_COMMAND: "/bin/sh -c 'wget -O- --retry-connrefused --tries=30 --waitretry=2 --post-data \"json={\\\"listen_port\\\":{{PORTS}},\\\"current_network_interface\\\":\\\"{{VPN_INTERFACE}}\\\",\\\"random_port\\\":false,\\\"upnp\\\":false}\" http://127.0.0.1:8080/api/v2/app/setPreferences 2>&1'"
+      TZ: "Europe/Berlin"
+      WEBUI_PASSWORD: "${PROTONVPN_WEBUI_PASSWORD:?missing, rendered from OpenBao kv/stacks/emby-arr}"
+      COUNTRIES: "DE"
+      P2P: "true"
+      PORT_FORWARDING: "on"
+      # Networks qBittorrent may talk to outside the VPN: only the Docker networks on this VM (Sonarr, Radarr, Lidarr,
+      # Traefik). Never add a public range here.
+      LAN_NETWORKS: "10.10.0.0/16"
     volumes:
-      - /srv/appdata/gluetun:/gluetun
+      # holds the sign-in to the Proton account: treat like a password
+      - /srv/appdata/protonvpn:/config
+      - ./protonvpn/port-sync.sh:/port-sync.sh:ro
     ports:
-      - "${GLUETUN_PORT}:8080"
+      - "${QBITTORRENT_PORT}:8080"
+      - "${PROTONVPN_WEBUI_PORT}:8788"
     networks:
-      - mediastack
+      mediastack:
+        # the name under which Sonarr, Radarr and Lidarr know qBittorrent (from the VPN container used before)
+        aliases: [gluetun]
     devices:
       - /dev/net/tun:/dev/net/tun
     cap_add:
       - NET_ADMIN
-    healthcheck:
-      test: [CMD, /gluetun-entrypoint, healthcheck]
-      interval: 30s
-      timeout: 10s
-      start_period: 30s
-      retries: 3
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: "1"
   qbittorrent:
-    image: linuxserver/qbittorrent:5.2.3_v2.0.13-ls467@sha256:2e074403c7b72e6d89cee3d0d41a47f7b5708c6a9e5316f3958c90765cbe12ce
+    image: linuxserver/qbittorrent:5.3.1_v2.1.3-ls495@sha256:af8cc154ff9011302b023e3e9b62366e6c5abaadacb9cbb18b8c346a2802835e
     mem_limit: 2g  # why: docs/memory-limits.md
     memswap_limit: 2560m
     container_name: qbittorrent
     restart: unless-stopped
     depends_on:
-      gluetun:
+      protonvpn:
         condition: service_healthy
         restart: true
-    network_mode: service:gluetun
+    network_mode: service:protonvpn
+    # could otherwise build packets that pass by the firewall of the shared network
+    cap_drop:
+      - NET_RAW
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -51,7 +60,7 @@ services:
       - /srv/appdata/qbittorrent:/config
       - /media/mainpool/media/downloads/torrents:/mainpool/Downloads/qBittorrent/downloads
   emby:
-    image: emby/embyserver:latest@sha256:7082c63b10a2fcb3805a7eaebba407d5723bc57c085c9f0b29b7d0a702765cc1
+    image: emby/embyserver:latest@sha256:b5c1a00316672f54d91fbc96b8e5376d6a06590ddf728fcb7dd59976bbf8bab5
     mem_limit: 4g  # why: docs/memory-limits.md
     memswap_limit: 4608m
     container_name: emby
@@ -88,7 +97,7 @@ services:
     networks:
       - mediastack
   sonarr:
-    image: linuxserver/sonarr:4.0.19.2979-ls319@sha256:4b025354d338999e03bf6dbdadcdde94815d39d4a5aba5de3cdc86a56d7d6c51
+    image: linuxserver/sonarr:4.0.20.3014-ls329@sha256:44b06045a98bc1f237b9ffefc4b28dab64cb29305e4a2a94875ae93b5224e4cc
     mem_limit: 1g  # why: docs/memory-limits.md
     memswap_limit: 1536m
     container_name: sonarr
@@ -107,7 +116,7 @@ services:
     networks:
       - mediastack
   radarr:
-    image: linuxserver/radarr:6.2.1.10461-ls309@sha256:28852d0eacababc206762af48fe86d78594a4f434cc46b358f9764a857098662
+    image: linuxserver/radarr:7.0.3.10918-ls331@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994
     mem_limit: 1g  # why: docs/memory-limits.md
     memswap_limit: 1536m
     container_name: radarr
@@ -125,7 +134,7 @@ services:
     networks:
       - mediastack
   lidarr:
-    image: linuxserver/lidarr:3.1.0.4875-ls34@sha256:94a876d1581f2ae5af5b846320d5f6f7a102a4755939ce0b43b01c60f9f86056
+    image: linuxserver/lidarr:3.1.6.5079-ls53@sha256:840da67c4cb3994238e3d05002851a0ff8f311eb0a37e622720b1e909ee987c9
     mem_limit: 1536m  # why: docs/memory-limits.md
     memswap_limit: 2048m
     container_name: lidarr
@@ -143,7 +152,7 @@ services:
     networks:
       - mediastack
   bazarr:
-    image: linuxserver/bazarr:v1.6.0-ls354@sha256:5d916d07404296ec35ee726e13e0e558f05952724cf494a7f009d913fb2b12f3
+    image: linuxserver/bazarr:v1.6.3-ls377@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
     mem_limit: 1g  # why: docs/memory-limits.md
     memswap_limit: 1536m
     container_name: bazarr
@@ -162,7 +171,7 @@ services:
     networks:
       - mediastack
   prowlarr:
-    image: linuxserver/prowlarr:2.4.0.5397-ls153@sha256:536036aeb2c740d1a660ccf143b58a8bd6222f09010258fdfc10a538af7bec78
+    image: linuxserver/prowlarr:3.1.0.5799-ls173@sha256:1aa1afd6c10534389d0659d61108d9a5a983dff0e7e03e39c93b53a64c2df0e0
     mem_limit: 1g  # why: docs/memory-limits.md
     memswap_limit: 1536m
     container_name: prowlarr
@@ -195,19 +204,22 @@ services:
     networks:
       - mediastack
   recyclarr:
-    image: ghcr.io/recyclarr/recyclarr:8.8.1@sha256:3e9c41b9ec29bbf65fe846864058730d321a21f7695d8c0d9437b73e34d50ad9
+    image: ghcr.io/recyclarr/recyclarr:9.2.0@sha256:943f593c32a28ef808a29e376adee475ec3fd17bfa85289285e3c5c18a4a1d9b
     mem_limit: 512m  # why: docs/memory-limits.md
     memswap_limit: 1024m
     container_name: recyclarr
     restart: unless-stopped
     environment:
       TZ: "Europe/Berlin"
+      # v9 runs as a server (daily sync at midnight by default) and refuses to start without an API key of 32+
+      # characters; rendered from OpenBao kv/stacks/emby-arr
+      RECYCLARR_API_KEY: "${RECYCLARR_API_KEY:?missing, rendered from OpenBao kv/stacks/emby-arr}"
     volumes:
       - /srv/appdata/recyclarr:/config
     networks:
       - mediastack
   maintainerr:
-    image: ghcr.io/jorenn92/maintainerr:latest@sha256:bee84707edaf589cda3d18b6813cbfe3a137b52786210c3a28190e10910c1240
+    image: ghcr.io/maintainerr/maintainerr:3.34.0@sha256:89dc965ed21a531b30580219ba3b9903bcc201427f8abf2efc5ff2b2ffec4e2f
     mem_limit: 1g  # why: docs/memory-limits.md
     memswap_limit: 1536m
     container_name: maintainerr

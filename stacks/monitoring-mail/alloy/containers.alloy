@@ -1,0 +1,36 @@
+// CPU, memory, network and disk traffic of every container. Measuring the size of each container's file system
+// ("disk") stays off: it would walk through all image layers on the hard disks.
+prometheus.exporter.cadvisor "containers" {
+	docker_host                  = "tcp://socket-proxy:2375"
+	docker_only                  = true
+	enabled_metrics              = ["cpu", "memory", "network", "diskIO", "oom_event"]
+	store_container_labels       = false
+	allowlisted_container_labels = ["com.docker.compose.project"]
+}
+
+prometheus.scrape "containers" {
+	targets         = prometheus.exporter.cadvisor.containers.targets
+	job_name        = "cadvisor"
+	scrape_interval = "1m"
+	forward_to      = [prometheus.relabel.containers.receiver]
+}
+
+prometheus.relabel "containers" {
+	// only what the dashboards and alerts use; cAdvisor offers several times as much
+	rule {
+		source_labels = ["__name__"]
+		regex         = "container_(cpu_usage_seconds_total|memory_(working_set|rss|swap|usage)(_bytes)?|network_(receive|transmit)_bytes_total|fs_(reads|writes)_bytes_total|start_time_seconds|last_seen|oom_events_total|health_state|spec_memory_limit_bytes)|machine_.+"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["container_label_com_docker_compose_project"]
+		target_label  = "project"
+	}
+
+	rule {
+		regex  = "id|image|container_label_.+"
+		action = "labeldrop"
+	}
+	forward_to = [prometheus.relabel.instance.receiver]
+}
