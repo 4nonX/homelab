@@ -83,15 +83,6 @@ entries:
       timeout: 30
   - model: authentik_policies.policybinding
     identifiers:
-      target: !Find [authentik_core.application, [slug, homarr]]
-      group: !Find [authentik_core.group, [name, authentik Admins]]
-    attrs:
-      order: 0
-      enabled: true
-      negate: false
-      timeout: 30
-  - model: authentik_policies.policybinding
-    identifiers:
       target: !Find [authentik_core.application, [slug, immich]]
       group: !Find [authentik_core.group, [name, authentik Admins]]
     attrs:

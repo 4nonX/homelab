@@ -1,0 +1,93 @@
+// Logs of every container, read from Docker's log files (json-file, 3 x 10 MB each), and the journal of VM mail.
+discovery.docker "containers" {
+	host = "tcp://socket-proxy:2375"
+}
+
+discovery.relabel "containers" {
+	targets = discovery.docker.containers.targets
+
+	// one target per container, not one per network it is in
+	rule {
+		regex  = "__meta_docker_(network|port)_.+|__address__"
+		action = "labeldrop"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_id"]
+		regex         = "(.+)"
+		target_label  = "__path__"
+		replacement   = "/rootfs/var/lib/docker/containers/$1/$1-json.log"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.+)"
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+		target_label  = "project"
+	}
+
+	rule {
+		target_label = "host"
+		replacement  = "mail"
+	}
+}
+
+loki.source.file "containers" {
+	targets       = discovery.relabel.containers.output
+	tail_from_end = true
+	forward_to    = [loki.process.containers.receiver]
+}
+
+loki.process "containers" {
+	stage.docker { }
+
+	// Docker keeps the line break at the end; without this every line takes up two in Grafana
+	stage.replace {
+		expression = "(\\n)$"
+		replace    = ""
+	}
+
+	stage.label_drop {
+		values = ["filename"]
+	}
+	forward_to = [loki.write.logs.receiver]
+}
+
+loki.relabel "journal" {
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		target_label  = "unit"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+
+	// containers without a unit of their own log through docker.service; their output is already read above
+	forward_to = []
+}
+
+loki.source.journal "host" {
+	path          = "/rootfs/var/log/journal"
+	max_age       = "1h"
+	labels        = {host = "mail", container = "journal"}
+	relabel_rules = loki.relabel.journal.rules
+	forward_to    = [loki.write.logs.receiver]
+}
+
+loki.write "logs" {
+	endpoint {
+		// lines are stored as they are; JSON is taken apart in the query where needed (| unpack_json)
+		url = "http://192.0.2.15:9428/insert/loki/api/v1/push?disable_message_parsing=1"
+
+		basic_auth {
+			username = "monitoring"
+			password = sys.env("METRICS_PASSWORD")
+		}
+	}
+}

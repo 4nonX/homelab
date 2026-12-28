@@ -1,0 +1,12 @@
+[Unit]
+Description=Write the state of containers and tunnel for Alloy
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pangolin-vps-metrics
+StateDirectory=pangolin-vps-metrics
+StateDirectoryMode=0755
+TimeoutStartSec=50s
+Nice=10
+# once a minute: without this the journal gets three lines each time
+LogLevelMax=notice

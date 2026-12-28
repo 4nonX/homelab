@@ -1,6 +1,6 @@
 # Architecture
 
-State: November 2026. Addresses use placeholders: `*.lan` host names, `192.0.2.x` (documentation range) and
+State: December 2026. Addresses use placeholders: `*.lan` host names, `192.0.2.x` (documentation range) and
 `example.com`.
 
 ## Host and guests
@@ -10,12 +10,12 @@ others along.
 
 | Guest | Type | Role |
 |---|---|---|
-| `docker` | VM | Docker Engine and the Komodo Periphery agent. Runs all 36 stacks. |
+| `docker` | VM | Docker Engine and the Komodo Periphery agent. Runs 39 of the 40 stacks. |
 | `komodo` | VM | Komodo Core (+ MongoDB). Decides what to deploy, talks to Periphery outbound-only from the Docker VM. |
 | `bao` | LXC | OpenBao with Raft storage. Holds every stack secret. Firewalled to SSH and the API from the LAN. |
 | `samba` | LXC | SMB3 shares on ZFS datasets; ZFS snapshots show up as Windows "Previous Versions". |
 | `access` | LXC | A second newt with an egress allowlist: the fallback way into the admin UIs when the Docker VM is down ([platform/access/](../platform/access/README.md)). |
-| `mail` | VM | Stalwart mail server and Bulwark webmail. Data disk on the only encrypted dataset (`mainpool/mail`), unlocked at boot from OpenBao; a VPS is the public face ([infrastructure/mail/](../infrastructure/mail/README.md)). |
+| `mail` | VM | Stalwart mail server and Bulwark webmail, plus the collector stack `monitoring-mail`. Data disk on the only encrypted dataset (`mainpool/mail`), unlocked at boot from OpenBao; a VPS is the public face ([infrastructure/mail/](../infrastructure/mail/README.md)). |
 
 VMs are provisioned with cloud-init (root login by SSH key only, no password) and run the QEMU guest agent, so the
 host can run commands inside them (`qm guest exec`) without a login. That is the recovery path when a guest's own

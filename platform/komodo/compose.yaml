@@ -2,7 +2,7 @@
 name: komodo
 services:
   mongo:
-    image: mongo@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f   # mongo 8.0.38
+    image: mongo@sha256:798193aa1672bb8afd04afd2d1cca5db88e9f2f4a269215e984fbb9ecebcdee5   # mongo 8.0.38
     command: --quiet --wiredTigerCacheSizeGB 0.25
     restart: unless-stopped
     labels:

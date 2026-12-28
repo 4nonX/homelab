@@ -1,0 +1,72 @@
+# nextexplorer - web file manager for the media, documents and websites datasets
+# based on the official compose example (nxzai/NextExplorer README, 4.0.1)
+# adapted: pinned image, data paths, host port, folders, terminal off, chunked uploads
+# (secret in .env)
+name: nextexplorer
+services:
+  nextexplorer:
+    image: nxzai/explorer:v4.0.1@sha256:3b3f441d3ea3c0b2ee3094c292dbc59a1fbf54b70a492f6d96513f99caf4facc
+    mem_limit: 1g  # why: docs/memory-limits.md
+    memswap_limit: 1536m
+    container_name: nextexplorer
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # the entrypoint only prepares /config and /cache as root, then runs the server as this user: the IDs the
+      # Samba shares and the media apps write with
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/Berlin
+      PUBLIC_URL: "https://files.example.com"
+      # second lock behind authentik (apps also answer in the LAN without Traefik): own account, set again from
+      # OpenBao on every start
+      AUTH_MODE: "local"
+      AUTH_ADMIN_EMAIL: "admin@example.com"
+      AUTH_ADMIN_PASSWORD: "${AUTH_ADMIN_PASSWORD:?missing, rendered from OpenBao kv/stacks/nextexplorer}"
+      # Office files open in the document server of the nextcloud stack (euro-office, speaks the ONLYOFFICE API)
+      ONLYOFFICE_URL: "https://office.example.com"
+      ONLYOFFICE_SECRET: "${ONLYOFFICE_SECRET:?missing, rendered from OpenBao kv/stacks/nextexplorer}"
+      ONLYOFFICE_LANG: "de"
+      # no shell in the browser
+      TERMINAL_ENABLED: "false"
+      # Traefik (internal and on the VPS) ends a request after 60 seconds: send large files in small parts
+      UPLOAD_CHUNKED_ENABLED: "true"
+      UPLOAD_CHUNK_SIZE: "8M"
+      # unfinished uploads wait in /cache/tus-uploads on the disk every database is on: always keep this much free there
+      UPLOAD_STORAGE_RESERVE: "20G"
+    volumes:
+      - /srv/appdata/nextexplorer/config:/config
+      # sessions.db in /cache is written on every request, on the hard disks that took 1 to 2 seconds each time:
+      # so /cache is on the VM's system disk (SSD, no snapshots; losing it means signing in again)
+      - /var/lib/nextexplorer:/cache
+      # everything in it that can grow stays on the data disk
+      - /srv/appdata/nextexplorer/cache/thumbnails:/cache/thumbnails
+      - /srv/appdata/nextexplorer/cache/raw-previews:/cache/raw-previews
+      - /srv/appdata/nextexplorer/cache/archives:/cache/archives
+      - /srv/appdata/nextexplorer/cache/tus-uploads:/cache/tus-uploads
+      # long form: a missing source stops the deploy instead of being created as an empty folder
+      - type: bind
+        source: /media/mainpool/media
+        target: /mnt/media
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /media/mainpool/documents
+        target: /mnt/documents
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /media/mainpool/websites
+        target: /mnt/websites
+        bind:
+          create_host_path: false
+      # Immich keeps its own index of these files: read-only on purpose (as on the Samba shares)
+      - type: bind
+        source: /media/mainpool/immich-library
+        target: /mnt/photos
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "${NEXTEXPLORER_PORT}:3000"

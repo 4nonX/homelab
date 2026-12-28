@@ -1,6 +1,6 @@
 # authentik - based on the official compose file (goauthentik.io/docker-compose.yml)
 # adapted: pinned images, host port ${SERVER_PORT} (https port not published), data under /srv/appdata/authentik (secrets in .env),
-# mail through Stalwart, blueprints from Git (./blueprints, see README.md)
+# mail through Stalwart, blueprints from Git (./blueprints)
 name: authentik
 services:
   postgresql:
@@ -19,7 +19,7 @@ services:
       POSTGRES_USER: ${PG_USER:-authentik}
       POSTGRES_DB: ${PG_DB:-authentik}
   server:
-    image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
+    image: ghcr.io/goauthentik/server:2026.11.1@sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d
     mem_limit: 2g  # why: docs/memory-limits.md
     memswap_limit: 2560m
     restart: unless-stopped
@@ -53,7 +53,7 @@ services:
         condition: service_healthy
     shm_size: 512mb
   worker:
-    image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
+    image: ghcr.io/goauthentik/server:2026.11.1@sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d
     mem_limit: 1536m  # why: docs/memory-limits.md
     memswap_limit: 2048m
     restart: unless-stopped

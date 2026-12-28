@@ -6,6 +6,12 @@ on:
   schedule:
     - cron: "0 4 * * 1"   # Mondays 04:00 UTC
   workflow_dispatch:
+    inputs:
+      log_level:
+        description: "Renovate log level (debug shows every lookup)"
+        type: choice
+        options: [info, debug]
+        default: info
 
 permissions:
   contents: write
@@ -28,4 +34,4 @@ jobs:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_ONBOARDING: "false"
           RENOVATE_REQUIRE_CONFIG: "required"
-          LOG_LEVEL: info
+          LOG_LEVEL: ${{ inputs.log_level || 'info' }}

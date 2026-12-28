@@ -1,0 +1,167 @@
+#!/usr/bin/python3
+"""homelab-metrics: what the usual collectors do not know, written for Alloy's textfile collector on the Proxmox host.
+
+SMART values of all disks (SSD wear, errors, temperature), ZFS pools, the LVM thin pool, disk use of every guest
+and whether OpenBao is unsealed. Installed as
+/usr/local/sbin/homelab-metrics, run every 5 minutes by homelab-metrics.timer. Only reads. SMART metrics have the names smartctl_exporter uses, so its dashboards fit.
+A part that fails is left out of the file and reported as homelab_metrics_success{part="..."} 0.
+"""
+import json
+import os
+import ssl
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+
+OUT = os.environ.get("HOMELAB_METRICS_OUT", "/var/lib/homelab-metrics/homelab.prom")
+BAO_URL = "https://bao.lan:8200/v1/sys/health"
+HELP = {
+    "smartctl_device": "Disk model, serial number and kind",
+    "smartctl_device_smart_status": "SMART self-assessment, 1 = passed",
+    "smartctl_device_temperature": "Temperature in degrees Celsius",
+    "smartctl_device_power_on_seconds": "Power-on time",
+    "smartctl_device_percentage_used": "Rated life used, in percent (NVMe)",
+    "smartctl_device_available_spare": "Spare blocks left, in percent (NVMe)",
+    "smartctl_device_media_errors": "Media and data integrity errors (NVMe)",
+    "smartctl_device_bytes_written": "Bytes written over the disk's life (NVMe)",
+    "smartctl_device_attribute": "Raw value of an ATA SMART attribute",
+    "homelab_zpool_healthy": "1 = pool is ONLINE",
+    "homelab_zpool_size_bytes": "Raw size of the pool",
+    "homelab_zpool_allocated_bytes": "Raw space in use in the pool",
+    "homelab_thinpool_data_ratio": "Used share of an LVM thin pool's data space",
+    "homelab_thinpool_metadata_ratio": "Used share of an LVM thin pool's metadata space",
+    "homelab_guest_running": "1 = guest is running",
+    "homelab_guest_filesystem_size_bytes": "Size of a file system inside a guest",
+    "homelab_guest_filesystem_used_bytes": "Used space of a file system inside a guest",
+    "homelab_openbao_unsealed": "1 = OpenBao answers, initialized and unsealed",
+    "homelab_metrics_success": "1 = this part of homelab-metrics worked",
+}
+
+
+def run(*cmd, ok=lambda code: code == 0):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    if not ok(p.returncode):
+        raise RuntimeError(f"{' '.join(cmd)}: exit {p.returncode}: {p.stderr.strip()[:300]}")
+    return p.stdout
+
+
+def smart():
+    disks = json.loads(run("lsblk", "-J", "-d", "-e", "7,11,230,252,253", "-o", "NAME,TYPE"))["blockdevices"]
+    for name in sorted(d["name"] for d in disks if d["type"] == "disk"):
+        # bits 0 and 1 of the exit code: the command itself failed; higher bits describe the disk's condition
+        out = run("smartctl", "-j", "-a", f"/dev/{name}", ok=lambda code: code & 0b11 == 0)
+        d = json.loads(out)
+        dev = {"device": name}
+        yield "smartctl_device", dev | {"model_name": d.get("model_name", ""), "serial_number": d.get("serial_number", ""),
+                                        "interface": d.get("device", {}).get("protocol", "").lower()}, 1
+        if "smart_status" in d:
+            yield "smartctl_device_smart_status", dev, int(d["smart_status"]["passed"])
+        if "current" in d.get("temperature", {}):
+            yield "smartctl_device_temperature", dev | {"temperature_type": "current"}, d["temperature"]["current"]
+        if "hours" in d.get("power_on_time", {}):
+            yield "smartctl_device_power_on_seconds", dev, d["power_on_time"]["hours"] * 3600
+        nvme = d.get("nvme_smart_health_information_log")
+        if nvme:
+            yield "smartctl_device_percentage_used", dev, nvme["percentage_used"]
+            yield "smartctl_device_available_spare", dev, nvme["available_spare"]
+            yield "smartctl_device_media_errors", dev, nvme["media_errors"]
+            # one NVMe data unit = 1000 blocks of 512 bytes
+            yield "smartctl_device_bytes_written", dev, nvme["data_units_written"] * 512000
+        for a in d.get("ata_smart_attributes", {}).get("table", []):
+            yield "smartctl_device_attribute", dev | {"attribute_name": a["name"], "attribute_id": str(a["id"]),
+                                                      "attribute_value_type": "raw"}, a["raw"]["value"]
+
+
+def zpool():
+    for line in run("zpool", "list", "-Hp", "-o", "name,size,alloc,health").splitlines():
+        name, size, alloc, health = line.split("\t")
+        yield "homelab_zpool_healthy", {"zpool": name}, int(health == "ONLINE")
+        yield "homelab_zpool_size_bytes", {"zpool": name}, int(size)
+        yield "homelab_zpool_allocated_bytes", {"zpool": name}, int(alloc)
+
+
+def thinpool():
+    out = run("lvs", "--reportformat", "json", "-S", "lv_attr=~^t", "-o", "vg_name,lv_name,data_percent,metadata_percent")
+    for lv in json.loads(out)["report"][0]["lv"]:
+        labels = {"pool": f"{lv['vg_name']}/{lv['lv_name']}"}
+        yield "homelab_thinpool_data_ratio", labels, float(lv["data_percent"]) / 100
+        yield "homelab_thinpool_metadata_ratio", labels, float(lv["metadata_percent"]) / 100
+
+
+def guests():
+    for g in json.loads(run("pvesh", "get", "/cluster/resources", "--type", "vm", "--output-format", "json")):
+        labels = {"guest": g.get("name", str(g["vmid"])), "vmid": str(g["vmid"])}
+        running = g["status"] == "running"
+        yield "homelab_guest_running", labels, int(running)
+        if not running:
+            continue
+        if g["type"] == "lxc":
+            yield "homelab_guest_filesystem_size_bytes", labels | {"mountpoint": "/"}, g["maxdisk"]
+            yield "homelab_guest_filesystem_used_bytes", labels | {"mountpoint": "/"}, g["disk"]
+            continue
+        try:
+            filesystems = json.loads(run("qm", "guest", "cmd", str(g["vmid"]), "get-fsinfo"))
+        except (RuntimeError, subprocess.TimeoutExpired) as e:   # guest agent not (yet) running
+            print(f"guest {g['vmid']}: {e}", file=sys.stderr)
+            continue
+        seen = set()
+        for fs in filesystems:
+            # shared folders of the host report no size; bind mounts show the same disk again
+            if not fs.get("total-bytes") or fs["name"] in seen:
+                continue
+            seen.add(fs["name"])
+            yield "homelab_guest_filesystem_size_bytes", labels | {"mountpoint": fs["mountpoint"]}, fs["total-bytes"]
+            yield "homelab_guest_filesystem_used_bytes", labels | {"mountpoint": fs["mountpoint"]}, fs["used-bytes"]
+
+
+def openbao():
+    # only the status is read and nothing secret is sent, so the certificate of the private CA is not checked
+    tls = ssl.create_default_context()
+    tls.check_hostname = False
+    tls.verify_mode = ssl.CERT_NONE
+    try:
+        with urllib.request.urlopen(BAO_URL, timeout=10, context=tls) as r:
+            unsealed = r.status == 200
+    except urllib.error.HTTPError:      # 501 not initialized, 503 sealed
+        unsealed = False
+    except OSError as e:
+        print(f"openbao: {e}", file=sys.stderr)
+        unsealed = False
+    yield "homelab_openbao_unsealed", {}, int(unsealed)
+
+
+def main():
+    metrics = {}
+    failed = False
+    for part in (smart, zpool, thinpool, guests, openbao):
+        try:
+            samples, success = list(part()), 1
+        except Exception as e:          # one broken part must not hide the others
+            print(f"{part.__name__}: {e}", file=sys.stderr)
+            samples, success, failed = [], 0, True
+        for name, labels, value in samples + [("homelab_metrics_success", {"part": part.__name__}, success)]:
+            metrics.setdefault(name, []).append((labels, value))
+
+    def quote(v):
+        return '"' + str(v).replace("\\", r"\\").replace('"', r'\"').replace("\n", r"\n") + '"'
+
+    lines = []
+    for name, samples in metrics.items():
+        lines += [f"# HELP {name} {HELP[name]}", f"# TYPE {name} gauge"]
+        for labels, value in samples:
+            text = ",".join(f"{k}={quote(v)}" for k, v in labels.items())
+            lines.append(f"{name}{{{text}}} {value}" if text else f"{name} {value}")
+
+    # written beside the target and renamed, so Alloy never reads half a file
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(OUT), suffix=".tmp")
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

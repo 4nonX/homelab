@@ -1,0 +1,45 @@
+// What the mail VPS sends through WireGuard (infrastructure/mail/vps/monitoring). The VPS is on the internet, so it holds no
+// password of the databases: it can only hand in data here, not read or delete any, and only under its own name.
+prometheus.receive_http "vps" {
+	http {
+		listen_address = "0.0.0.0"
+		listen_port    = 8311
+	}
+	forward_to = [prometheus.relabel.vps.receiver]
+}
+
+prometheus.relabel "vps" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "(node|mailvps)_.+"
+		action        = "keep"
+	}
+
+	rule {
+		target_label = "instance"
+		replacement  = "mail-vps"
+	}
+	forward_to = [prometheus.remote_write.metrics.receiver]
+}
+
+loki.source.api "vps" {
+	http {
+		listen_address = "0.0.0.0"
+		listen_port    = 8312
+	}
+
+	// the time on the VPS; without this, lines sent late after an outage would carry the time they arrived
+	use_incoming_timestamp = true
+	forward_to             = [loki.process.vps.receiver]
+}
+
+loki.process "vps" {
+	stage.static_labels {
+		values = {host = "mail-vps", container = "journal"}
+	}
+
+	stage.label_keep {
+		values = ["host", "container", "unit", "level"]
+	}
+	forward_to = [loki.write.logs.receiver]
+}

@@ -6,7 +6,7 @@
 name: affine
 services:
   affine:
-    image: ghcr.io/toeverything/affine:0.27.3@sha256:d9d145f9f47b862d1fa96e2a887052b5762846237f75fbb077be990ef646e05c
+    image: ghcr.io/toeverything/affine:0.27.4@sha256:b649f5ce2384ffdf13c23bccf81d759e15973d59d0b0058af65d895a84373099
     mem_limit: 3g  # why: docs/memory-limits.md
     memswap_limit: 3584m
     container_name: affine_server
@@ -43,7 +43,7 @@ services:
 
   affine_migration:
     # one-shot: renders config.json, creates private.key if missing, runs the database migrations, exits 0
-    image: ghcr.io/toeverything/affine:0.27.3@sha256:d9d145f9f47b862d1fa96e2a887052b5762846237f75fbb077be990ef646e05c
+    image: ghcr.io/toeverything/affine:0.27.4@sha256:b649f5ce2384ffdf13c23bccf81d759e15973d59d0b0058af65d895a84373099
     container_name: affine_migration_job
     restart: "no"
     depends_on:
@@ -75,7 +75,7 @@ services:
       retries: 5
 
   postgres:
-    image: pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     container_name: affine_postgres
     restart: unless-stopped
     environment:

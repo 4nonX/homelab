@@ -1,0 +1,26 @@
+# Gatus on the mail VPS (mail.example.com): watches the homelab from outside and mails when it is unreachable.
+# Installed by hand in /opt/gatus (docs/monitoring.md); Komodo does not reach this server.
+# Host network: the mails go to the VPS's own Postfix on 127.0.0.1:25, names are resolved by its unbound.
+name: gatus
+services:
+  gatus:
+    image: ghcr.io/twin/gatus:v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415
+    container_name: gatus
+    restart: unless-stopped
+    network_mode: host
+    # /etc/hosts on this VPS maps the name to 127.0.1.1, HAProxy only listens on the public address
+    extra_hosts:
+      - "mail.example.com:198.51.100.25"
+    mem_limit: 128m
+    user: "65534:65534"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      GATUS_CONFIG_PATH: /config/config.yaml
+    volumes:
+      - ./config:/config:ro
+      # alert state and history survive a restart
+      - ./data:/data

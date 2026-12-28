@@ -1,0 +1,55 @@
+# keeptrack - own project (4nonX/keeptrack): library of everything watched and read, with progress reported by a
+# browser extension
+# based on the project's docker-compose.yml (1.9.1)
+# adapted: released image instead of a local build, pinned images, data path, host port, PostgreSQL health check over
+# TCP (secret in .env)
+name: keeptrack
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    container_name: keeptrack-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: keeptrack
+      POSTGRES_DB: keeptrack
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/keeptrack}"
+    volumes:
+      # PostgreSQL 18 images keep their data one level above the old "data" folder
+      - /srv/appdata/keeptrack/postgres:/var/lib/postgresql
+    healthcheck:
+      # over TCP: during the first initialisation PostgreSQL only listens on its socket and is not ready yet
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U keeptrack -d keeptrack"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  server:
+    image: ghcr.io/4nonx/keeptrack:2.0.0@sha256:4eafd1f191e60bcdf09adc1a497f202a3a5d7e26137cf0b931ceeba7194563f6
+    container_name: keeptrack
+    restart: unless-stopped
+    # image runs as user 10001 without any capabilities
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # the password is generated as letters and digits only, so it needs no escaping in the connection string
+      DATABASE_URL: "postgres://keeptrack:${POSTGRES_PASSWORD:?missing, rendered from OpenBao kv/stacks/keeptrack}@postgres:5432/keeptrack?sslmode=disable"
+      # newt, the internal Traefik and Docker's gateways are all in the Docker range: X-Forwarded-For is believed from
+      # there, so that failed logins are counted for each visitor (same range as in traefik-internal)
+      KEEPTRACK_TRUSTED_PROXIES: "10.10.0.0/16"
+    volumes:
+      # named volume: takes its owner (10001) from the image, a new folder under /srv/appdata would belong to root
+      - covers:/data
+    ports:
+      - "${KEEPTRACK_PORT}:8080"
+
+volumes:
+  covers:

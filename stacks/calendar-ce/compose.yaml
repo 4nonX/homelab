@@ -5,13 +5,13 @@ services:
   calendar:
     image: calendar-ce:local
     build:
-      context: https://github.com/sysoppl/Calendar-CE.git#v1.14.0
+      context: https://github.com/sysoppl/Calendar-CE.git#v1.16.1
     container_name: calendar-ce
     restart: unless-stopped
     environment:
       VITE_APP_URL: "https://calendar.example.com"
-      CALENDAR_PROXY_ALLOW: "nextcloud.example.com"
-      CALENDAR_PROXY_PRIVATE_HOSTS: "nextcloud.example.com"
+      CALENDAR_PROXY_ALLOW: "nextcloud.example.com,mail.example.com"
+      CALENDAR_PROXY_PRIVATE_HOSTS: "nextcloud.example.com,mail.example.com"
       CALENDAR_PROXY_OPEN: "false"
       CALENDAR_PROXY_ALLOW_PRIVATE: "false"
       CALENDAR_PROXY_DISABLED: "false"

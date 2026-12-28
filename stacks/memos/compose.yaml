@@ -3,7 +3,7 @@
 name: memos
 services:
   memos:
-    image: neosmemo/memos:0.31.0@sha256:8596928c21551afc7d4e100051510bc134fd0caae51ad1d26cf899845d719321
+    image: neosmemo/memos:26.11.3@sha256:5466b9cc0b652b7f93bba3a3e5f4d77fd8552420c6e98ea07508a04d4bcef86a
     container_name: memos
     restart: unless-stopped
     environment:

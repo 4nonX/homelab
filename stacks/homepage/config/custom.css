@@ -1,0 +1,204 @@
+/* verdigris for state, brass for labels, slate behind.
+   Written for the markup of Homepage 2.11. After an update, look at the page: if a class was renamed, the page still
+   works but falls back to Homepage's own look in that place. */
+:root {
+  --rack: #11171d;
+  --panel: #18212a;
+  --line: rgba(194, 160, 97, 0.15);
+  --brass: #c9a968;
+  --verdigris: #6bb3a3;
+  --alarm: #ef7a63;
+  --text: #e2e8ec;
+  --muted: #9fb0ba;
+}
+
+html,
+body,
+#page_wrapper,
+#inner_wrapper {
+  background: var(--rack) !important;
+}
+
+/* header: name, date, search */
+#information-widgets {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto !important;
+  padding: 22px 24px 10px !important;
+  border: 0 !important;
+}
+#widgets-wrap {
+  width: 100% !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
+  gap: 18px;
+}
+#information-widgets-right {
+  flex: 1 1 auto !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 18px;
+  margin: 0 !important;
+}
+.information-widget-greeting,
+.information-widget-datetime {
+  flex: 0 0 auto !important;
+}
+.information-widget-greeting span {
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  color: var(--text) !important;
+}
+.information-widget-datetime span {
+  font-size: 15px !important;
+  color: var(--muted) !important;
+}
+.information-widget-search {
+  flex: 0 1 420px !important;
+  margin-left: auto !important;
+}
+.information-widget-search input {
+  background: var(--panel) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 10px !important;
+}
+
+/* groups: panels in three columns, as many as fit */
+#layout-groups {
+  display: block !important;
+  box-sizing: border-box;
+  width: 100%;
+  columns: 3 400px;
+  column-gap: 16px;
+  max-width: 1500px;
+  margin: 0 auto !important;
+  padding: 8px 24px 32px;
+}
+.services-group {
+  break-inside: avoid;
+  margin: 0 0 16px;
+  padding: 12px 12px 8px !important;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.service-group-name {
+  padding-left: 6px;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: var(--brass) !important;
+}
+.services-list {
+  margin-top: 6px !important;
+  gap: 0 4px !important;
+}
+
+/* tiles */
+.service-card {
+  margin: 0 0 2px !important;
+  padding: 5px 0 !important;
+  background: transparent !important;
+  border: 1px solid transparent;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+}
+.service-card:hover,
+.service-card:focus-within {
+  background: rgba(107, 179, 163, 0.1) !important;
+  border-color: rgba(107, 179, 163, 0.45);
+}
+.service-icon {
+  width: 42px !important;
+}
+.service-icon img {
+  width: 30px !important;
+  height: 30px !important;
+}
+.service-title-text {
+  min-width: 0;
+}
+.service-name {
+  padding: 7px 2px 7px 4px !important;
+  overflow: hidden;
+  font-size: 13px !important;
+  color: var(--text) !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* state: a dot at the corner of the icon */
+.service-tags {
+  top: 29px !important;
+  right: auto !important;
+  left: 31px !important;
+  pointer-events: none;
+}
+.site-monitor-status {
+  padding: 0 !important;
+  overflow: visible !important;
+}
+.site-monitor-status > div {
+  width: 9px !important;
+  height: 9px !important;
+  outline: 2px solid var(--panel);
+}
+.site-monitor-status > .bg-emerald-500 {
+  background: var(--verdigris) !important;
+}
+.site-monitor-status > .bg-rose-500 {
+  width: 13px !important;
+  height: 13px !important;
+  background: var(--alarm) !important;
+}
+
+/* server values */
+.services-group:first-child {
+  padding-top: 2px !important;
+}
+.service-container {
+  display: flex;
+  width: 100%;
+}
+.service-block {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border-radius: 9px !important;
+}
+.service-block .font-thin {
+  font-size: 19px !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+}
+.service-block .font-bold {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--muted) !important;
+  text-transform: none !important;
+}
+
+#footer {
+  display: none !important;
+}
+
+@media (max-width: 700px) {
+  #information-widgets {
+    padding: 16px 16px 8px !important;
+  }
+  #widgets-wrap,
+  #information-widgets-right {
+    flex-wrap: wrap !important;
+    gap: 4px 14px;
+  }
+  .information-widget-search {
+    flex: 1 1 100% !important;
+  }
+  #layout-groups {
+    columns: 1;
+    padding: 8px 12px;
+  }
+  .services-group:not(:first-child) .services-list {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}

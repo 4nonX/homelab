@@ -1,0 +1,225 @@
+# monitoring - Grafana (grafana.example.com) with VictoriaMetrics (metrics), VictoriaLogs (logs) and Alloy (collector)
+# VM docker is collected here; the Proxmox host sends its own data (platform/proxmox/monitoring), Gatus watches from outside
+# (infrastructure/mail/vps/gatus). Secrets in .env.
+name: monitoring
+services:
+  grafana:
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    container_name: grafana
+    restart: unless-stopped
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      GF_SERVER_ROOT_URL: https://grafana.example.com
+      # local account, only a fallback for when authentik is down
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?missing, rendered from OpenBao kv/stacks/monitoring}"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_THEME: system
+      GF_LOG_LEVEL: warn
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      # Grafana's own database (SQLite) is on slow hard disks. By default every small write waits for the disk and blocks all
+      # others until "database is locked". With WAL and synchronous=NORMAL only the occasional checkpoint waits; a power cut can
+      # lose the last changes, but not damage the file (https://sqlite.org/wal.html). The URL only carries that one option,
+      # the file stays /var/lib/grafana/grafana.db.
+      GF_DATABASE_URL: "sqlite3:///grafana?_synchronous=NORMAL"
+      GF_DATABASE_WAL: "true"
+      # the default 0 gives up on the first "locked"
+      GF_DATABASE_QUERY_RETRIES: "5"
+      GF_PLUGINS_PREINSTALL_SYNC: victoriametrics-logs-datasource@0.36.1
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/dashboards/homelab.json
+      # sign-in with authentik: public client with PKCE, so there is no client secret
+      # (provider: stacks/authentik/blueprints/grafana.yaml)
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: authentik
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
+      GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
+      GF_AUTH_GENERIC_OAUTH_AUTH_STYLE: InParams
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://auth.example.com/application/o/authorize/
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: https://auth.example.com/application/o/token/
+      GF_AUTH_GENERIC_OAUTH_API_URL: https://auth.example.com/application/o/userinfo/
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(groups[*], 'authentik Admins') && 'GrafanaAdmin'"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN: "true"
+      # alert mails: through an outside mail provider, so they do not depend on the mail server at home
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: smtp.example.com:587
+      GF_SMTP_STARTTLS_POLICY: MandatoryStartTLS
+      GF_SMTP_USER: admin@example.com
+      GF_SMTP_PASSWORD: "${SMTP_PASSWORD:?missing, rendered from OpenBao kv/stacks/monitoring}"
+      GF_SMTP_FROM_ADDRESS: admin@example.com
+      GF_SMTP_FROM_NAME: Grafana Homelab
+      # used by provisioning/datasources
+      METRICS_PASSWORD: "${METRICS_PASSWORD:?missing, rendered from OpenBao kv/stacks/monitoring}"
+    volumes:
+      # named volume: takes its owner (472) from the image, a new folder under /srv/appdata would belong to root
+      - grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT}:3000"
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+      victorialogs:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      # the first start downloads the VictoriaLogs plugin
+      start_period: 120s
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.159.0@sha256:96d3d5b7f49e031b9fab57f4972ac792486fa0efa562bcc3b3113dffb6e1ea14
+    container_name: victoriametrics
+    restart: unless-stopped
+    mem_limit: 512m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=1y
+      - -memory.allowedBytes=192MiB
+      # fewer small writes on the hard disks; a crash loses at most this much
+      - -inmemoryDataFlushInterval=1m
+      - -storage.minFreeDiskSpaceBytes=5GB
+      # about 4000 are normal (2026-12-26). Beyond this, new series are dropped and known ones go on, so a taken-over VPS
+      # cannot flood the database (stacks/monitoring-mail, alloy/vps.alloy)
+      - -storage.maxDailySeries=50000
+      - -httpAuth.username=monitoring
+      # reads the password from httpAuth_password, so it does not show up in the process list
+      - -envflag.enable
+    environment:
+      httpAuth_password: "${METRICS_PASSWORD:?missing, rendered from OpenBao kv/stacks/monitoring}"
+    volumes:
+      - /srv/appdata/monitoring/victoriametrics:/storage
+    ports:
+      - "${VICTORIAMETRICS_PORT}:8428"
+    healthcheck:
+      # /health answers without the password
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8428/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.57.0@sha256:371f181146fcf9c3797f9f0a5dbbde2acf202def80529c455b8e889875ab6e3a
+    container_name: victorialogs
+    restart: unless-stopped
+    mem_limit: 512m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    command:
+      - -storageDataPath=/storage
+      # logs are only for debugging: 30 days, and never more than 10 GB
+      - -retentionPeriod=30d
+      - -retention.maxDiskSpaceUsageBytes=10GB
+      - -memory.allowedBytes=128MiB
+      - -inmemoryDataFlushInterval=1m
+      - -storage.minFreeDiskSpaceBytes=5GB
+      - -httpAuth.username=monitoring
+      # reads the password from httpAuth_password, so it does not show up in the process list
+      - -envflag.enable
+    environment:
+      httpAuth_password: "${METRICS_PASSWORD:?missing, rendered from OpenBao kv/stacks/monitoring}"
+    volumes:
+      - /srv/appdata/monitoring/victorialogs:/storage
+    ports:
+      - "${VICTORIALOGS_PORT}:9428"
+    # no health check: the image holds only the program, nothing that could ask it; Alloy and Grafana retry
+
+  alloy:
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    container_name: alloy
+    restart: unless-stopped
+    mem_limit: 768m
+    # root, because it reads the host's /proc and the container log files; read-only everywhere, and of all
+    # capabilities only the two that allow reading (other processes' network counters, files of other owners)
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_READ_SEARCH
+      - SYS_PTRACE
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default AppArmor profile forbids reading other containers' /proc entries
+      - apparmor:unconfined
+    environment:
+      GOMEMLIMIT: 600MiB
+      METRICS_PASSWORD: "${METRICS_PASSWORD:?missing, rendered from OpenBao kv/stacks/monitoring}"
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy
+    volumes:
+      - ./alloy:/etc/alloy:ro
+      # read positions of the log files; not a named volume, that would belong to the image's user and root could not
+      # write there without more capabilities
+      - /srv/appdata/monitoring/alloy:/var/lib/alloy/data
+      # disks, /proc, container logs, journal
+      - /:/rootfs:ro,rslave
+      # the container's own /sys shows only its own cgroup; this one shows those of all containers
+      - /sys:/sys:ro
+    ports:
+      # for the Pangolin VPS (alloy/vps.alloy): not open in the LAN, only through Tailscale (stacks/tailscale)
+      - "127.0.0.1:8313:8313"
+      - "127.0.0.1:8314:8314"
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+      victorialogs:
+        condition: service_started
+      socket-proxy:
+        condition: service_started
+    networks:
+      - default
+      - docker-api
+
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.10@sha256:3089d0e7650e5dc15c1188c4a76424c6b940a99d3023cc1454c975d329e7cccd
+    container_name: monitoring-socket-proxy
+    restart: unless-stopped
+    environment:
+      # read only: GET on these endpoints, every write (POST/DELETE) refused
+      CONTAINERS: "1"
+      IMAGES: "1"
+      INFO: "1"
+      NETWORKS: "1"
+      VERSION: "1"
+      PING: "1"
+      POST: "0"
+      LOG_LEVEL: warning
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - docker-api
+
+networks:
+  # internal: no route out and no published port; only Alloy reaches the proxy
+  docker-api:
+    internal: true
+
+volumes:
+  grafana:

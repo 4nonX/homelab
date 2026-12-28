@@ -3,7 +3,7 @@
 name: typehaus
 services:
   typehaus:
-    image: ghcr.io/4nonx/typehaus:1.3.1@sha256:21f0a5208715578bd68518299cb9e323e19a7975bbd9b99f5af5f1e0a747ac41
+    image: ghcr.io/4nonx/typehaus:1.3.3@sha256:cac5c7c6d9f9dae2ceb8304bf26e08618fa0c83348e159cdf90f9174476c2092
     container_name: typehaus
     restart: unless-stopped
     # image runs as nonroot (65532) without any capabilities

@@ -1,0 +1,95 @@
+#!/usr/bin/python3
+"""mail-vps-metrics: the state of the mail relay, written for Alloy's textfile collector on the mail VPS.
+
+Postfix queue, WireGuard handshake and whether HAProxy reaches Stalwart at home. Installed as
+/usr/local/sbin/mail-vps-metrics, run every 5 minutes by mail-vps-metrics.timer. Only reads.
+A part that fails is left out of the file and reported as mailvps_metrics_success{part="..."} 0.
+"""
+import csv
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+OUT = os.environ.get("MAIL_VPS_METRICS_OUT", "/var/lib/mail-vps-metrics/mail-vps.prom")
+HAPROXY = os.environ.get("MAIL_VPS_METRICS_HAPROXY", "/run/haproxy/admin.sock")
+QUEUES = ("incoming", "active", "deferred", "hold")
+HELP = {
+    "mailvps_queue_messages": "Messages in a Postfix queue",
+    "mailvps_queue_oldest_seconds": "Age of the oldest message in all queues, 0 = empty",
+    "mailvps_wireguard_handshake_seconds": "Unix time of the last WireGuard handshake with VM mail, 0 = never",
+    "mailvps_haproxy_server_up": "1 = HAProxy reaches this service of Stalwart at home",
+    "mailvps_haproxy_sessions": "Connections to a public mail port since HAProxy started",
+    "mailvps_metrics_success": "1 = this part of mail-vps-metrics worked",
+}
+
+
+def run(*cmd):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    if p.returncode:
+        raise RuntimeError(f"{' '.join(cmd)}: exit {p.returncode}: {p.stderr.strip()[:300]}")
+    return p.stdout
+
+
+def queue():
+    count, oldest = dict.fromkeys(QUEUES, 0), None
+    for line in run("postqueue", "-j").splitlines():
+        m = json.loads(line)
+        count[m["queue_name"]] = count.get(m["queue_name"], 0) + 1
+        oldest = m["arrival_time"] if oldest is None else min(oldest, m["arrival_time"])
+    for name, n in count.items():
+        yield "mailvps_queue_messages", {"queue": name}, n
+    yield "mailvps_queue_oldest_seconds", {}, 0 if oldest is None else max(0, int(time.time()) - oldest)
+
+
+def wireguard():
+    # one peer: VM mail
+    yield "mailvps_wireguard_handshake_seconds", {}, max(int(line.split("\t")[1]) for line in run("wg", "show", "wg0", "latest-handshakes").splitlines())
+
+
+def haproxy():
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(10)
+        s.connect(HAPROXY)
+        s.sendall(b"show stat\n")
+        data = b"".join(iter(lambda: s.recv(65536), b""))
+    for row in csv.DictReader(data.decode().removeprefix("# ").splitlines()):
+        if row["svname"] == "FRONTEND" and row["pxname"] != "to-stalwart":
+            yield "mailvps_haproxy_sessions", {"service": row["pxname"]}, int(row["stot"])
+        elif row["svname"] == "stalwart" and row["status"] != "no check":
+            # "UP", "UP 2/3" (about to fail), "DOWN", "MAINT"
+            yield "mailvps_haproxy_server_up", {"service": row["pxname"]}, int(row["status"].startswith("UP"))
+
+
+def main():
+    values, failed = [], 0
+    for part in (queue, wireguard, haproxy):
+        try:
+            values += list(part())
+            ok = 1
+        except Exception as e:  # one broken part must not hide the others
+            print(f"{part.__name__}: {e}", file=sys.stderr)
+            ok, failed = 0, failed + 1
+        values.append(("mailvps_metrics_success", {"part": part.__name__}, ok))
+    lines = []
+    for name, text in HELP.items():
+        rows = [(labels, value) for n, labels, value in values if n == name]
+        if rows:
+            lines += [f"# HELP {name} {text}", f"# TYPE {name} gauge"]
+            for labels, value in rows:
+                body = ",".join(f"{k}={json.dumps(v)}" for k, v in labels.items())
+                lines.append(f"{name}{{{body}}} {value}" if body else f"{name} {value}")
+    # write next to the target and rename, so Alloy never reads half a file
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(OUT), prefix=".mail-vps-")
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

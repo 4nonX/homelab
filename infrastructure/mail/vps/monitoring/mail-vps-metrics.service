@@ -1,0 +1,10 @@
+[Unit]
+Description=Write the state of the mail relay for Alloy
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mail-vps-metrics
+StateDirectory=mail-vps-metrics
+StateDirectoryMode=0755
+TimeoutStartSec=50s
+Nice=10

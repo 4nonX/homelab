@@ -18,7 +18,7 @@ x-rails-env: &rails_env
   POSTHOG_FEEDBACK_ENABLED: 'false'
 services:
   web:
-    image: ghcr.io/we-promise/sure:0.7.6-hotfix.1@sha256:950209a9c52dec8d8ec5bcd6e46d39b65de07b9205d2877e6d5e1b94d851b220
+    image: ghcr.io/we-promise/sure:0.7.7-hotfix.1@sha256:cb5923f0f2a0dedf3e5d39d370203a61ce136cfdad98b7decba39c87dfae0e93
     mem_limit: 1536m  # why: docs/memory-limits.md
     memswap_limit: 2048m
     volumes:
@@ -41,7 +41,7 @@ services:
     networks:
       - sure_net
   worker:
-    image: ghcr.io/we-promise/sure:0.7.6-hotfix.1@sha256:950209a9c52dec8d8ec5bcd6e46d39b65de07b9205d2877e6d5e1b94d851b220
+    image: ghcr.io/we-promise/sure:0.7.7-hotfix.1@sha256:cb5923f0f2a0dedf3e5d39d370203a61ce136cfdad98b7decba39c87dfae0e93
     mem_limit: 1536m  # why: docs/memory-limits.md
     memswap_limit: 2048m
     command: bundle exec sidekiq
@@ -56,7 +56,7 @@ services:
     networks:
       - sure_net
   db:
-    image: postgres:16@sha256:e8a7960781a4aeb21928aa4565124f0e469bd27e0bcc4321d8b9102145312f84
+    image: postgres:16@sha256:73e58c1416f6a41db12def341b6ae0b2da6f279e7a8474c866ea7f81c5634986
     restart: unless-stopped
     volumes:
       - /srv/appdata/sure/pgdata:/var/lib/postgresql/data
@@ -70,7 +70,7 @@ services:
     networks:
       - sure_net
   redis:
-    image: redis:8.4.8-alpine3.22@sha256:35b3979c49e47dd206645bf8416fad4f93dd7527f925a6426a2594cf16bf6e63
+    image: redis:8.4.10-alpine3.22@sha256:46459378d7e31040338564b7a9bf56f00744362e65bed3657e044b1d1c7d9515
     restart: unless-stopped
     volumes:
       - /srv/appdata/sure/redis/data:/data

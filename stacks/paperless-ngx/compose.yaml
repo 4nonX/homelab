@@ -3,12 +3,12 @@
 name: paperless-ngx
 services:
   broker:
-    image: docker.io/library/redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    image: docker.io/library/redis:8.12.2@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a
     restart: unless-stopped
     volumes:
       - /srv/appdata/paperless-ngx/redis:/data
   db:
-    image: library/postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    image: library/postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
     restart: unless-stopped
     volumes:
       - /srv/appdata/paperless-ngx/postgres:/var/lib/postgresql/data
@@ -17,7 +17,7 @@ services:
       POSTGRES_USER: paperless
       POSTGRES_PASSWORD: ${PAPERLESS_DBPASS}
   webserver:
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1@sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2@sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628
     mem_limit: 3g  # why: docs/memory-limits.md
     memswap_limit: 3584m
     restart: unless-stopped
@@ -58,7 +58,7 @@ services:
       - --chromium-disable-javascript=true
       - --chromium-allow-list=file:///tmp/.*
   tika:
-    image: docker.io/apache/tika:4.2.0@sha256:0f0fbd7f053a2a9941b816ce6d6974493f5527f40c4d3491f9c2cecec30e612c
+    image: docker.io/apache/tika:4.3.0@sha256:12c38d08541b5cfc5b2da7c1da8f561444fefed96a34ced42d3241c98f073864
     mem_limit: 2g  # why: docs/memory-limits.md
     memswap_limit: 2560m
     restart: unless-stopped

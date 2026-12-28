@@ -1,0 +1,32 @@
+title: Homelab
+description: Start page of the homelab
+startUrl: https://home.example.com
+language: en-GB
+theme: dark
+color: slate
+fullWidth: true
+headerStyle: clean
+statusStyle: dot
+# links open in the same tab
+target: _self
+hideVersion: true
+disableUpdateCheck: true # updates come from Renovate
+disableIndexing: true
+# start typing anywhere on the page to jump to an app
+quicklaunch:
+  searchDescriptions: true
+  hideInternetSearch: true
+  hideVisitURL: true
+# order of the groups and tiles per row; custom.css puts the groups into three columns
+layout:
+  Server: { style: row, columns: 1, header: false }
+  Media: { style: row, columns: 3 }
+  Media automation: { style: row, columns: 3 }
+  Files and photos: { style: row, columns: 3 }
+  Notes and links: { style: row, columns: 3 }
+  My projects: { style: row, columns: 3 }
+  Money and time: { style: row, columns: 3 }
+  Messages: { style: row, columns: 3 }
+  Access and passwords: { style: row, columns: 3 }
+  Operations: { style: row, columns: 3 }
+  Providers: { style: row, columns: 3 }

@@ -1,0 +1,279 @@
+# All tiles of home.example.com. Public version: names are examples, and the ports are the containers' own. New app: add a tile here, next to its entry in stacks/traefik-internal/gen.py.
+#   icon         a file in icons/ (served from here, so the page needs nothing from the internet)
+#   siteMonitor  asked by the server, directly at the app's port, past Traefik and authentik. The dot is red when the
+#                app does not answer or answers with a code above 403. Tiles without it have no dot.
+
+- Server:
+    - Homelab:
+        icon: /icons/grafana.svg
+        href: https://grafana.example.com
+        widget:
+          # VictoriaMetrics answers like Prometheus; the browser never sees the address or the password
+          type: prometheusmetric
+          url: http://192.0.2.15:8428
+          username: monitoring
+          password: "{{HOMEPAGE_VAR_METRICS_PASSWORD}}"
+          refreshInterval: 60000 # new values arrive once a minute
+          metrics:
+            - label: Apps down
+              query: count(probe_success == 0) or vector(0)
+            - label: Processor
+              query: 100 * (1 - avg(rate(node_cpu_seconds_total{instance="pve", mode="idle"}[5m])))
+              format: { type: percent }
+            - label: Memory # VM docker, where the apps run
+              query: 100 * (1 - node_memory_MemAvailable_bytes{instance="docker"} / node_memory_MemTotal_bytes{instance="docker"})
+              format: { type: percent }
+            - label: Storage # ZFS pool "mainpool"
+              query: 100 * max(homelab_zpool_allocated_bytes / homelab_zpool_size_bytes)
+              format: { type: percent }
+
+- Media:
+    - Emby:
+        icon: /icons/emby.svg
+        href: https://emby.example.com
+        siteMonitor: http://192.0.2.15:8096/
+    - Seerr:
+        icon: /icons/seerr.svg
+        href: https://seerr.example.com
+        siteMonitor: http://192.0.2.15:5055/
+    - Navidrome:
+        icon: /icons/navidrome.svg
+        href: https://navidrome.example.com
+        siteMonitor: http://192.0.2.15:4533/
+    - Swing Music:
+        icon: /icons/swingmusic.svg
+        href: https://swingmusic.example.com
+        siteMonitor: http://192.0.2.15:1970/
+    - Stremio:
+        icon: /icons/stremio.svg
+        href: https://stremio.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - Audiobooks:
+        icon: /icons/audiobookshelf.svg
+        href: https://audiobookshelf.example.com
+        siteMonitor: http://192.0.2.15:80/
+    - Grimmory:
+        icon: /icons/booklore.svg
+        href: https://grimmory.example.com
+        siteMonitor: http://192.0.2.15:6060/
+    - Pinchflat:
+        icon: /icons/pinchflat.png
+        href: https://pinchflat.example.com
+        siteMonitor: http://192.0.2.15:8945/
+
+- Media automation:
+    - Sonarr:
+        icon: /icons/sonarr.svg
+        href: https://sonarr.example.com
+        siteMonitor: http://192.0.2.15:8989/
+    - Radarr:
+        icon: /icons/radarr.svg
+        href: https://radarr.example.com
+        siteMonitor: http://192.0.2.15:7878/
+    - Lidarr:
+        icon: /icons/lidarr.svg
+        href: https://lidarr.example.com
+        siteMonitor: http://192.0.2.15:8686/
+    - Prowlarr:
+        icon: /icons/prowlarr.svg
+        href: https://prowlarr.example.com
+        siteMonitor: http://192.0.2.15:9696/
+    - Bazarr:
+        icon: /icons/bazarr.svg
+        href: https://bazarr.example.com
+        siteMonitor: http://192.0.2.15:6767/
+    - qBittorrent:
+        icon: /icons/qbittorrent.svg
+        href: https://qbittorrent.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - Proton VPN:
+        icon: /icons/proton-vpn.svg
+        href: https://protonvpn.example.com
+        siteMonitor: http://192.0.2.15:8788/
+    - Maintainerr:
+        icon: /icons/maintainerr.svg
+        href: https://maintainerr.example.com
+        siteMonitor: http://192.0.2.15:6246/
+    - ReadMeABook:
+        icon: /icons/readmeabook.svg
+        href: https://readmeabook.example.com
+        siteMonitor: http://192.0.2.15:3030/
+    - BookKeep:
+        icon: /icons/bookkeep.svg
+        href: https://bookkeep.example.com
+        siteMonitor: http://192.0.2.15:8000/
+
+- Files and photos:
+    - Nextcloud:
+        icon: /icons/nextcloud.svg
+        href: https://nextcloud.example.com
+        siteMonitor: http://192.0.2.15:80/
+    - Files:
+        icon: /icons/nextexplorer.png
+        href: https://files.example.com
+        siteMonitor: http://192.0.2.15:3000/
+    - Immich:
+        icon: /icons/immich.svg
+        href: https://immich.example.com
+        siteMonitor: http://192.0.2.15:2283/
+    - Paperless:
+        icon: /icons/paperless.svg
+        href: https://paperless.example.com
+        siteMonitor: http://192.0.2.15:8000/
+    - Office:
+        icon: /icons/onlyoffice.svg
+        href: https://office.example.com
+        siteMonitor: http://192.0.2.15:80/
+    - BentoPDF:
+        icon: /icons/bentopdf.svg
+        href: https://bentopdf.example.com
+        siteMonitor: http://192.0.2.15:8080/
+
+- Notes and links:
+    - Trilium:
+        icon: /icons/trilium.svg
+        href: https://notes.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - Memos:
+        icon: /icons/memos.svg
+        href: https://memos.example.com
+        siteMonitor: http://192.0.2.15:5230/
+    - BookStack:
+        icon: /icons/bookstack.svg
+        href: https://bookstack.example.com
+        siteMonitor: http://192.0.2.15:80/login # "/" redirects to https, which Homepage cannot follow from http
+    - AFFiNE:
+        icon: /icons/affine-light.svg
+        href: https://affine.example.com
+        siteMonitor: http://192.0.2.15:3010/
+    - linkding:
+        icon: /icons/linkding.svg
+        href: https://linkding.example.com
+        siteMonitor: http://192.0.2.15:9090/
+    - SearXNG:
+        icon: /icons/searxng.svg
+        href: https://search.example.com
+        siteMonitor: http://192.0.2.15:8080/
+
+- My projects:
+    - KeepTrack:
+        icon: /icons/keeptrack.svg
+        href: https://keeptrack.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - Interlinea:
+        icon: /icons/interlinea.svg
+        href: https://interlinea.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - Typehaus:
+        icon: /icons/typehaus.svg
+        href: https://typehaus.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - Danvas:
+        icon: /icons/danvas.svg
+        href: https://danvas.example.com
+        siteMonitor: http://192.0.2.15:8005/
+    - Forgejo:
+        icon: /icons/forgejo.svg
+        href: https://forge.example.com
+        siteMonitor: http://192.0.2.15:3000/
+    - Portfolio:
+        icon: /icons/portfolio.svg
+        href: https://portfolio.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - DPlaneOS:
+        icon: /icons/dplaneos.svg
+        href: https://dplaneos.example.com
+        siteMonitor: http://192.0.2.15:80/
+
+- Money and time:
+    - Sure:
+        icon: /icons/sure.svg
+        href: https://sure.example.com
+        siteMonitor: http://192.0.2.15:3000/
+    - Wallos:
+        icon: /icons/wallos.png
+        href: https://wallos.example.com
+        siteMonitor: http://192.0.2.15:80/
+    - Calendar:
+        icon: /icons/calendar.svg
+        href: https://calendar.example.com
+        siteMonitor: http://192.0.2.15:8787/
+
+- Messages:
+    - WizardChat:
+        icon: /icons/fluffychat.svg
+        href: https://chat.example.com
+        siteMonitor: http://192.0.2.15:80/
+    - Element:
+        icon: /icons/element.svg
+        href: https://element.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - Webmail:
+        icon: /icons/stalwart.svg
+        href: https://webmail.example.com
+        siteMonitor: http://192.0.2.21:3000/api/health
+    - Chat login:
+        icon: /icons/matrix-synapse-light.svg
+        href: https://account.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - Chat admin:
+        icon: /icons/element.svg
+        href: https://matrix-admin.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    # no check here: Grafana watches the mail server
+    - Mail account:
+        icon: /icons/stalwart.svg
+        href: https://mail.example.com/account
+
+- Access and passwords:
+    - Pangolin:
+        icon: /icons/pangolin.svg
+        href: https://pangolin.example.com
+        siteMonitor: https://pangolin.example.com/
+    - authentik:
+        icon: /icons/authentik.svg
+        href: https://auth.example.com
+        siteMonitor: http://192.0.2.15:9000/
+    - Vaultwarden:
+        icon: /icons/vaultwarden-light.svg
+        href: https://vault.example.com
+        siteMonitor: http://192.0.2.15:80/
+    - Psono:
+        icon: /icons/psono.svg
+        href: https://psono.example.com
+        siteMonitor: http://192.0.2.15:80/
+
+- Operations:
+    - Grafana:
+        icon: /icons/grafana.svg
+        href: https://grafana.example.com
+        siteMonitor: http://192.0.2.15:3000/
+    - Komodo:
+        icon: /icons/komodo.svg
+        href: https://komodo.example.com
+        siteMonitor: http://192.0.2.18:9120/
+    - Dockpeek:
+        icon: /icons/dockpeek.svg
+        href: https://dockpeek.example.com
+        siteMonitor: http://192.0.2.15:8000/
+    - Proxmox:
+        icon: /icons/proxmox.svg
+        href: https://proxmox.example.com
+        siteMonitor: https://192.0.2.16:8006/
+    - NetBox:
+        icon: /icons/netbox.svg
+        href: https://netbox.example.com
+        siteMonitor: http://192.0.2.15:8080/
+    - GitOps repo:
+        icon: /icons/github-light.svg
+        href: https://github.com/<owner>/gitops-repo
+
+- Providers:
+    # way to the Pangolin VPS
+    - Tailscale:
+        icon: /icons/tailscale-light.svg
+        href: https://login.tailscale.com/admin/machines
+    # key that unseals OpenBao
+    - AWS:
+        icon: /icons/aws-light.svg
+        href: https://console.aws.amazon.com

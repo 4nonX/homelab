@@ -3,7 +3,7 @@
 name: netbox
 services:
   postgres:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     environment:
       POSTGRES_DB: "netbox"
@@ -56,7 +56,7 @@ services:
       retries: 10
       start_period: 300s
   netbox:
-    image: netboxcommunity/netbox:latest-5.0.1@sha256:980b4cba2c53bf806762b890e0d683eb23413330aa1f94f0c06f0cad31603f39
+    image: netboxcommunity/netbox:latest-5.1.2@sha256:7d19f1abc91d3819b110b387a6610614274d90bfa106ef33c9f30ec46e52bb43
     mem_limit: 1536m  # why: docs/memory-limits.md
     memswap_limit: 2048m
     restart: unless-stopped
@@ -68,6 +68,8 @@ services:
       redis-cache:
         condition: service_healthy
     environment:
+      # one web process instead of 4 (about 400 MB each); it still answers 4 requests at a time (GRANIAN_BLOCKING_THREADS)
+      GRANIAN_WORKERS: "1"
       SKIP_SUPERUSER: "false"
       SUPERUSER_NAME: "${SUPERUSER_NAME}"
       SUPERUSER_EMAIL: "${SUPERUSER_EMAIL}"
@@ -106,7 +108,7 @@ services:
       retries: 10
       start_period: 300s
   netbox-worker:
-    image: netboxcommunity/netbox:latest-5.0.1@sha256:980b4cba2c53bf806762b890e0d683eb23413330aa1f94f0c06f0cad31603f39
+    image: netboxcommunity/netbox:latest-5.1.2@sha256:7d19f1abc91d3819b110b387a6610614274d90bfa106ef33c9f30ec46e52bb43
     mem_limit: 1g  # why: docs/memory-limits.md
     memswap_limit: 1536m
     restart: unless-stopped

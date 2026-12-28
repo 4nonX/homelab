@@ -1,0 +1,78 @@
+# Gatus: the view from outside. Only a few alerts on purpose: if home is down, three mails are enough. Which single app
+# fails is reported by Grafana from inside (stacks/monitoring).
+web:
+  # not reachable from outside: ssh -L 8080:127.0.0.1:8080 root@mail.example.com, then http://localhost:8080
+  address: 127.0.0.1
+  port: 8080
+
+storage:
+  type: sqlite
+  path: /data/gatus.db
+
+# asks these first: if the VPS itself has no internet, nothing is reported
+connectivity:
+  checker:
+    target: 1.1.1.1:53
+    interval: 60s
+
+alerting:
+  email:
+    # Postfix on this VPS; it is in the SPF record of example.com, so other providers accept the sender
+    from: postmaster@example.com
+    host: 127.0.0.1
+    port: 25
+    to: admin@example.com
+    default-alert:
+      enabled: true
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
+      minimum-reminder-interval: 12h
+
+endpoints:
+  - name: Pangolin
+    group: outside
+    url: https://pangolin.example.com/
+    interval: 2m
+    conditions:
+      - "[STATUS] < 400"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: email
+        description: Pangolin (VPS) does not answer, so every public site is down. Way in is SSH or the provider's console.
+
+  - name: Homelab
+    group: home
+    # authentik through Pangolin, the tunnel and the internal Traefik: the whole way
+    url: https://auth.example.com/-/health/live/
+    interval: 2m
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: email
+        description: The homelab does not answer from outside. If Pangolin is fine, look at the home line, Proxmox (second way in, platform/access) or VM docker.
+
+  - name: Grafana
+    group: home
+    # while Grafana is down, no alert can come from inside
+    url: https://grafana.example.com/api/health
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].database == ok"
+    alerts:
+      - type: email
+        description: Grafana does not answer, so nobody reports problems inside the homelab.
+
+  - name: Mail server
+    group: home
+    # Stalwart at home, through HAProxy on this VPS and the WireGuard tunnel
+    url: tls://mail.example.com:993
+    interval: 5m
+    conditions:
+      - "[CONNECTED] == true"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: email
+        description: Stalwart does not answer through this VPS. Incoming mail waits in the backup MX.

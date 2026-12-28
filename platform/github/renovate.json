@@ -29,12 +29,24 @@
         "valkey/valkey",
         "docker.io/valkey/valkey",
         "mongo",
-        "ghcr.io/immich-app/postgres"
+        "ghcr.io/immich-app/postgres",
+        "pgvector/pgvector"
       ],
       "matchUpdateTypes": [
         "major"
       ],
       "enabled": false
+    },
+    {
+      "description": "Hold Gotenberg on 8.x: paperless-ngx (gotenberg-client 1.x) still calls the routes and form fields Gotenberg 9 removed (/forms/pdfengines/*, pdfa), see paperless-ngx/paperless-ngx#14839. Drop this rule once a paperless-ngx release supports Gotenberg 9.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "gotenberg/gotenberg",
+        "docker.io/gotenberg/gotenberg"
+      ],
+      "allowedVersions": "<9"
     },
     {
       "description": "One PR for all digest-only refreshes (same tag, rebuilt image)",
@@ -58,6 +70,69 @@
       "allowedVersions": "!/^2025\\.2\\.4$/"
     },
     {
+      "description": "psono-combo tags are server-webclient-adminclient (7.5.12-4.9.9-1.10.6): order by server version, then web client minor and patch, instead of treating everything after the first hyphen as a fixed suffix",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "psono/psono-combo"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-\\d+\\.(?<build>\\d+)\\.(?<revision>\\d+)-\\d+\\.\\d+\\.\\d+$"
+    },
+    {
+      "description": "linuxserver *arr tags are <app version>-ls<build>: the build suffix changes on every release, which Renovate's docker versioning treats as an incompatible variant (no updates found). Order by app version, then lsio build.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "linuxserver/sonarr",
+        "linuxserver/radarr",
+        "linuxserver/lidarr",
+        "linuxserver/prowlarr"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-ls(?<revision>\\d+)$"
+    },
+    {
+      "description": "linuxserver bazarr tags are v<version>-ls<build> (same problem as the *arr images)",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "linuxserver/bazarr"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$"
+    },
+    {
+      "description": "linuxserver qbittorrent tags are <qbittorrent>_v<libtorrent>-ls<build>: order by qBittorrent version, then lsio build",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "linuxserver/qbittorrent"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)_v\\d+\\.\\d+\\.\\d+-ls(?<build>\\d+)$"
+    },
+    {
+      "description": "netbox-docker tag latest-<netbox-docker version> (newest NetBox on that image release): follow the netbox-docker version",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "netboxcommunity/netbox"
+      ],
+      "versioning": "regex:^latest-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "Sure tags: semver with optional -hotfix.N (0.7.6-hotfix.1), and date versions since 2026.11.30; release candidates and alpha builds excluded",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "ghcr.io/we-promise/sure"
+      ],
+      "versioning": "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-hotfix\\.(?<build>\\d+))?$"
+    },
+    {
       "description": "Komodo Core runs on VM komodo and cannot redeploy itself: own PR, deploy by hand",
       "matchFileNames": [
         "platform/komodo/**"
@@ -66,9 +141,77 @@
         "manual deploy: VM komodo"
       ],
       "groupName": "komodo core (manual deploy)"
+    },
+    {
+      "description": "Pangolin Enterprise Edition tags are ee-<version>: order by the version after the prefix (without this rule Renovate skips the image)",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "docker.io/fosrl/pangolin",
+        "fosrl/pangolin"
+      ],
+      "versioning": "regex:^ee-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "Binaries installed by setup scripts on LXC access and VM mail: nothing redeploys them, so each PR is labelled for the manual step",
+      "matchDepNames": [
+        "fosrl/newt",
+        "moghtech/komodo"
+      ],
+      "matchDatasources": [
+        "github-releases"
+      ],
+      "addLabels": [
+        "manual deploy: setup script"
+      ]
+    },
+    {
+      "description": "lk-jwt-service 0.11 requires a Matrix application-service registration (LIVEKIT_AS_TOKEN/LIVEKIT_HS_TOKEN, LIVEKIT_HS_SERVER_NAME); hold at 0.10.x until the matrix stack is migrated",
+      "matchDepNames": [
+        "ghcr.io/element-hq/lk-jwt-service"
+      ],
+      "allowedVersions": "<0.11.0"
     }
   ],
   "major": {
     "dependencyDashboardApproval": true
-  }
+  },
+  "customManagers": [
+    {
+      "description": "CalendarCE is built locally from a git tag of its repository (build context in the compose file); follow the repository's tags",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^stacks/calendar-ce/compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "context:\\s*https://github\\.com/(?<depName>sysoppl/Calendar-CE)\\.git#(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "description": "Newt on LXC access is installed from a GitHub release binary pinned in the setup script",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^platform/access/setup-inside\\.sh$/"
+      ],
+      "matchStrings": [
+        "NEWT_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "fosrl/newt",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "Komodo Periphery on VM mail is installed from a GitHub release binary pinned in the setup script; same release line as Komodo Core",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^infrastructure/mail/vm/setup\\.sh$/"
+      ],
+      "matchStrings": [
+        "KOMODO_VERSION=(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "moghtech/komodo",
+      "datasourceTemplate": "github-releases"
+    }
+  ]
 }
